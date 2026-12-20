@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="A one-hit precision platformer. Bounce off peaches, parry pits and chain midair dashes across seven districts.">
+<title>Peach Panic!</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<header>
+  <div class="logo"><canvas width="38" height="28" id="logo"></canvas><h1>PEACH <span>PANIC!</span></h1><button id="flight" hidden>DEV · O</button></div>
+  <nav>
+    <button id="difficulty" title="Choose game mode"><span id="modeName">Normal</span><svg viewBox="0 0 16 16"><path d="M3 6h10L8 11z"/></svg></button>
+    <button id="select" title="City map (Tab)"><svg viewBox="0 0 20 20"><path d="M2 2h7v7H2zM11 2h7v7h-7zM2 11h7v7H2zM11 11h7v7h-7z"/></svg>Map</button>
+    <button id="rank" title="Leaderboard (L)" aria-label="Leaderboard"><svg viewBox="0 0 20 20"><path fill-rule="evenodd" fill="#ffd254" d="M5 2h10v2h4v3q0 5-6 5l-2 2v2h4v2H5v-2h4v-2l-2-2Q1 12 1 7V4h4zm0 4H3q0 4 3 4zm10 0h2q0 4-3 4z"/></svg></button>
+    <button id="music" title="Mute music (N)" aria-label="Mute music" aria-pressed="true"><svg viewBox="0 0 20 20"><path d="M7 4L18 2v12a3.45 2.8 0 1 1-2-2.55V6L9 7.4V16a3.45 2.8 0 1 1-2-2.55Z"/><path id="musicOff" stroke="currentColor" stroke-width="2.2" d=""/></svg></button>
+    <button id="sound" title="Mute effects (M)" aria-label="Mute effects"><svg viewBox="0 0 20 20"><path d="M1 7h4l6-5v16l-6-5H1z"/><path id="waves" fill="none" stroke="currentColor" stroke-width="2" d="M13 6q4 4 0 8M16 3q6 7 0 14"/></svg></button>
+    <button id="full" title="Fullscreen (F)" aria-label="Fullscreen"><svg viewBox="0 0 20 20"><path d="M1 1h7v3H4v4H1zM12 1h7v7h-3V4h-4zM1 12h3v4h4v3H1zM16 12h3v7h-7v-3h4z"/></svg></button>
+    <button id="pause" title="Pause (Esc)" aria-label="Pause"><svg viewBox="0 0 20 20"><path id="toggle" d="M3 2h5v16H3zM12 2h5v16h-5z"/></svg></button>
+  </nav>
+</header>
+<section id="frame" aria-label="Peach Panic! game">
+  <canvas width="640" height="360" id="scene" aria-label="Move with the arrow keys, jump with Space, slash or parry with J, dash with K. Reach the exit on the right."></canvas>
+  <div class="badge left"><svg viewBox="0 0 20 20"><path fill="#ffcf46" d="M2 2h2v16H2zM5 2h6v2h7v9h-7v-2H5z"/></svg><strong id="title"></strong><i></i><span id="hearts" aria-label="Current flag"><span></span><b id="flagCount">1 / 11</b></span></div>
+  <div class="badge right"><svg viewBox="0 0 20 20"><path fill="#ff897d" fill-rule="evenodd" d="M5 2h10v2h2v2h2v8h-4v4h-2v-2h-2v2H9v-2H7v2H5v-4H1V6h2V4h2zM4 8v4h4V8zm8 0v4h4V8z"/></svg><span id="count">0</span><i></i><svg viewBox="0 0 20 20"><path fill-rule="evenodd" d="M6 1h8v2h3v3h2v8h-2v3h-3v2H6v-2H3v-3H1V6h2V3h3zM6 4v2H4v8h2v2h8v-2h2V6h-2V4zM9 5h2v5h3v2H9z"/></svg><span id="time">00:00.00</span></div>
+  <div id="route"><div id="path"><div id="progress"></div></div><b id="distance">0%</b></div>
+  <div id="player">P1</div>
+  <div id="coach" hidden></div>
+  <div id="toast" role="status" hidden></div>
+  <div id="boss" hidden><span id="bossName"></span> <progress max="9" value="9"></progress></div>
+  <button id="skip" hidden>Skip · Esc</button>
+  <div id="modal" hidden><div id="card"></div></div>
+</section>
+<footer>
+  <span><kbd>A</kbd><kbd>D</kbd>Move</span>
+  <span><kbd>Space</kbd>Jump</span>
+  <span><kbd>J</kbd>Slash / Parry</span>
+  <span><kbd>K</kbd>Dash</span>
+  <span><kbd>R</kbd>Last flag</span>
+  <span><kbd>Tab</kbd>Map</span>
+  <span><kbd>Esc</kbd>Pause</span>
+</footer>
+<div id="touch"><div><button data-key="KeyA">◀</button><button data-key="KeyD">▶</button></div><div><button data-key="KeyJ">Slash</button><button data-key="KeyK">Dash</button><button data-key="Space">Jump</button></div></div>
+</main>
+<script src="map.js"></script>
+<script src="engine.js"></script>
+<script src="city.js"></script>
+<script src="skyline.js"></script>
+<script src="art.js"></script>
+<script src="music.js"></script>
+<script src="feast.js"></script>
+<script src="ranks.js"></script>
+<script src="play.js"></script>
+</body>
+</html>

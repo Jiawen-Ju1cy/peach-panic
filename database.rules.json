@@ -1,0 +1,32 @@
+{
+  "rules": {
+    "v1": {
+      ".read": true,
+      "$id": {
+        ".write": "!data.exists() && newData.exists() && $id.matches(/^[a-f0-9]{20}$/)",
+        ".validate": "newData.hasChildren(['name','player','stage','ticks','hard','deaths']) && (newData.child('hard').val() == 0 || newData.child('deaths').val() == 0)",
+        "name": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 16"
+        },
+        "player": {
+          ".validate": "newData.isString() && newData.val().matches(/^[0-9a-f]{20}$/)"
+        },
+        "stage": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 11 && newData.val() % 1 == 0"
+        },
+        "hard": {
+          ".validate": "newData.val() == 0 || newData.val() == 1"
+        },
+        "ticks": {
+          ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() <= 10368000 && ((newData.parent().child('stage').val() == 0 && newData.val() >= 7000) || (newData.parent().child('stage').val() == 1 && newData.val() >= 900) || (newData.parent().child('stage').val() == 2 && newData.val() >= 680) || (newData.parent().child('stage').val() == 3 && newData.val() >= 120) || (newData.parent().child('stage').val() == 4 && newData.val() >= 900) || (newData.parent().child('stage').val() == 5 && newData.val() >= 600) || (newData.parent().child('stage').val() == 6 && newData.val() >= 120) || (newData.parent().child('stage').val() == 7 && newData.val() >= 830) || (newData.parent().child('stage').val() == 8 && newData.val() >= 940) || (newData.parent().child('stage').val() == 9 && newData.val() >= 120) || (newData.parent().child('stage').val() == 10 && newData.val() >= 1050) || (newData.parent().child('stage').val() == 11 && newData.val() >= 140))"
+        },
+        "deaths": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 99999 && newData.val() % 1 == 0"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    }
+  }
+}
