@@ -42,11 +42,21 @@ for(const rage of [false,true]){
   assert.equal(g.waves.length,4);
   const high=g.waves.filter(w=>w.left!==undefined);
   assert.equal(high.length,2);assert(high[0].vx*high[1].vx<0);
-  assert(high.every(w=>w.y===e.y-64&&w.echo===rage));assert.equal(e.skill,'surf');
+  assert(high.every(w=>w.y===e.y-64&&!w.echo));assert.equal(e.skill,'surf');
   const right=g.waves.find(w=>w.vx>0);
   right.x=e.gate.x-.2;moves.waves(g,stepTime);
   assert.equal(g.waves.includes(right),rage);
-  if(rage){assert(right.vx<0&&!right.echo);right.x=e.f.x+.1;moves.waves(g,stepTime);assert(!g.waves.includes(right));}
+  if(rage){
+    assert(right.vx<0&&!right.echo&&right.returning);
+    assert.equal(right.vx,-.58*e.swell);
+    p.x=e.gate.x-3;
+    for(let i=0;i<41;i++){
+      moves.waves(g,stepTime);assert.equal(g.dead,0);assert.equal(right.x,e.gate.x);
+    }
+    p.x=e.x-150;right.x=e.f.x+.1;
+    for(let i=0;i<3;i++)moves.waves(g,stepTime);
+    assert(!g.waves.includes(right));
+  }
   const w=g.waves[0];w.x=p.x;
   p.dash=.1;moves.waves(g,stepTime);assert.equal(g.dead,0);
   p.dash=0;moves.waves(g,stepTime);assert(g.dead);

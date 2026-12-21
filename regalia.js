@@ -122,11 +122,11 @@ function arenaFx(g,t){
   dangerArt(g,e,t);
   if(e.skill==='tide'&&e.current){
     for(const f of fights.highLedges(g,e)){
-      const dir=fights.flow(e,f),x=dir>0?f.x-18:f.x+f.w+18;
-      R(f.x-18,f.y-3,f.w+36,4,ink);
-      R(x,f.y-2,dir*(f.w+36)*(1-ratio),2,'#78faff');
-      for(let i=0;i<6;i++){
-        const u=x+dir*(i*20+(1-ratio)*17);
+      const dir=fights.flow(e,f),x=dir>0?f.x:f.x+f.w;
+      R(f.x,f.y-3,f.w,4,ink);
+      R(x,f.y-2,dir*f.w*(1-ratio),2,'#78faff');
+      for(let i=0;i<4;i++){
+        const u=x+dir*(8+i*18+(1-ratio)*14);
         for(const s of [-1,1])line(u,f.y-13,u-dir*5,f.y-13+s*5,ratio<.25?ivory:'#62f8ff',2);
       }
     }
@@ -216,12 +216,24 @@ function stars(x,y,t){
   }
 }
 function waveArt(w,t){
-  c.save();c.translate(Math.round(w.x),w.y);c.scale(Math.sign(w.vx)*2,2);
+  c.save();
+  if(w.left!==undefined){
+    // Clip the foam trail too, including the last frame at the edge.
+    c.beginPath();c.rect(w.left,w.y-36,w.right-w.left,36);c.clip();
+  }
+  c.translate(Math.round(w.x),w.y);c.scale(Math.sign(w.vx)*2,2);
+  if(w.pause>0){
+    // A flat ripple has no hitbox. Count down toward the outgoing side.
+    R(0,-2,12,2,ink);R(1,-2,Math.round(10*(1-w.pause/fights.turnTime)),1,gold);
+    sprite([' xx',' xyxx',' xyyxx',' xyyyxx',' xyyxx',' xyxx',' xx'],3,-11);
+    c.restore();return;
+  }
   sprite(['      xxxxx','     xwwwwwxx','    xwccccwwwx','    xcccccxxx','   xwccccx','   xccccwx','  xwccccccx',' xwcccccccx','xwcccccccccxx','xcccccccccccwx','xxxxxxxxxxxxxx'],-7,-11);
+  if(w.returning)sprite(['     yyy','    yyy','   yyy','  yyy',' yyy','yyy','yy'],-5,-9);
   for(let j=0;j<8;j++){
     const u=(t*3+j*.37)%1;
     R(-3-12*u,-2-Math.sin(u*Math.PI)*(4+j%4),2,1,ivory);
   }
-  if(w.echo)sprite([' xx','xyxxxxx','xyyyyyx','xyxxxx',' x'],-3,-17);
+  if(w.echo)sprite(['   xx','  xyyx',' xyyyyxxx','xyyyyyyyx',' xyyyyxxx','  xyyx','   xx'],-4,-18);
   c.restore();
 }

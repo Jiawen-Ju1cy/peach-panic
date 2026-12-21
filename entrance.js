@@ -13,8 +13,8 @@ const Entrance=(()=>{
     {tone:'#63e8ff',sky:['#16366c','#168d9d'],length:7.6,starts:[0,1.9,3.5,4.8],rows:[
       ['Fan shot','Tap J to send red pits back at the pirate.',hot],
       ['High tide','Waves hit both levels. Jump or dash with K.',cyan],
-      ['Surf dash','Jump over the pirate as he swaps sides.',gold],
-      ['Half HP  /  Undertow','Waves with gold arrows bounce back once.',hot]
+      ['Surf dash','He brakes near you. Strike after he lands.',gold],
+      ['Half HP  /  Undertow','Only gold returns. Ledges stay clear.',gold]
     ]},
     {tone:'#cc9bff',sky:['#372067','#9d46a1'],length:11,starts:[0,1.15,2.92,4.57,7.6],rows:[
       ['Mirror shield','The ring blocks your sword. Use a parry.',violet],
@@ -158,16 +158,22 @@ const Entrance=(()=>{
         wave={x:blend(202,12,(t-1.9)/1.6),vx:-1,y:floor};
         R(14,256,110,4,ink);R(14,256,110,2,cyan);
         p.y=256;
-        waveArt({x:blend(137,6,(t-1.9)/1.6),y:256,vx:-1},age);
+        const crest=fights.ledgeWave({x:14,y:256,w:110},-1,1,e);
+        crest.x=blend(crest.x,crest.left+fights.crestRadius,(t-1.9)/1.6);
+        waveArt(crest,age);
         jump(2.46,.92,29);if(t>2.3&&t<2.99)button='JUMP';
       }else if(row===2){
-        e.x=blend(210,52,ease((t-3.5)/1.3));e.y-=12*Math.sin(Math.PI*(t-3.5)/1.3);
-        p.x=blend(58,180,ease((t-3.5)/1.3));jump(3.53,1.24,48);cue='SURF';
+        const u=clamp((t-3.5)/.86,0,1);
+        e.x=blend(217,150,ease(u));e.y-=14*Math.sin(Math.PI*u);
+        p.x=blend(46,93,ease((t-4.27)/.34));
+        swing(4.49);cue=u<1?'SURF':'OPEN';
+        if(u===1)button='J';
       }else{
-        e.x=52;e.dir=1;p.x=180;p.face=-1;
-        const u=(t-4.8)/2.8;
-        wave={x:u<.5?blend(60,244,u*2):blend(244,10,(u-.5)*2),vx:u<.5?1:-1,y:floor,echo:u<.5};
-        jump(5.24,.87,35);jump(6.17,.87,35);cue=u<.5?'OUT':'BACK';
+        e.x=110;p.x=61;
+        const u=t-4.8,edge=.6,back=edge+fights.turnTime;
+        wave={x:u<edge?blend(110,16,u/edge):16+Math.max(0,u-back)*94/edge*fights.returnSpeed,
+          vx:u<edge?-1:1,y:floor,echo:u<edge,pause:u<edge?0:Math.max(0,back-u),returning:u>=back};
+        jump(4.83,.65,35);jump(5.88,.76,35);cue=u<edge?'OUT':u<back?'PAUSE':'SLOW RETURN';
       }
     }else if(i===2){
       row=t<1.15?0:t<2.92?1:t<4.57?2:t<7.6?3:4;

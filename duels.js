@@ -4,7 +4,7 @@
 const Duels=(()=>{
   const roster=[
     {hp:18,title:'Drumroll',tip:'Jump the slam, even on ledges. If stunned, jump the follow-up. Watch for a second beat at half health.'},
-    {hp:28,title:'Undertow',tip:'Jump the crests or dash through them. Watch the arrows on both ledges. At half health the tide comes back.'},
+    {hp:28,title:'Undertow',tip:'Jump or dash through the waves. At half health only the gold-marked floor wave returns. Wait it out on a ledge.'},
     {hp:36,title:'Riposte',tip:'The mirror blocks steel and catches your first return. Parry the violet pit again to break the mirror. Dodge the red lane and step clear of the X.'},
     {hp:48,title:'Sun King',tip:'Bait sunbeams onto the small peaches. Step out of the gold lanes. After takeoff, return pits with J.'}
   ];
@@ -16,6 +16,28 @@ const Duels=(()=>{
   const clampX=(e,x)=>Math.min(e.gate.x-48,Math.max(e.f.x+48,x));
   function start(e,skill,duration,to=e.x){
     e.skill=skill;e.timer=e.span=duration;e.from=e.x;e.to=to;e.shove=0;
+  }
+  // The crest is 14 sprite pixels wide, drawn at 2x. Keep the entire
+  // silhouette, including the first and last playable frame, on its ledge.
+  const crestRadius=14,surfGap=128,turnTime=.35,returnSpeed=.58;
+  function ledgeWave(f,dir,speed,source){
+    const left=f.x,right=left+f.w;
+    return {x:dir>0?left+crestRadius:right-crestRadius,y:f.y,vx:dir*speed,
+      left,right,source,echo:false,fresh:true};
+  }
+  function startSurf(e,p,rage){
+    const side=Math.sign(e.x-p.x)||(e.x-e.f.x<283?1:-1);
+    const away=clampX(e,e.x+side*154);
+    const room=Math.max(0,Math.abs(e.x-p.x)-surfGap);
+    // At the wall, come back only as far as the open water allows.
+    const back=clampX(e,e.x-side*Math.min(242,room));
+    const to=(away-e.x)*side>=48?away:room>=48?back:away;
+    if(Math.abs(to-e.x)<20){
+      start(e,'rest',.42);
+    }else{
+      start(e,'surf',.59,to);
+    }
+    e.cool=rage?.08:.17;
   }
   function rise(g,e){
     if(e.enraged)return;
@@ -95,12 +117,26 @@ const Duels=(()=>{
           g.emit('beat',e.x,e.y);
         }
         break;
-      case 1:
+      case 1:{
+        // The fan can still pressure a cleared ledge, but never telegraph
+        // another riptide until the last crest has left the arena.
+        if(rage&&g.waves.some(w=>w.source===e)){
+          e.cool=1.24;
+          break;
+        }
         e.current=roll(e)<.5?-1:1;
         e.swell=(rage?255:208)+Math.floor(roll(e)*42);
-        start(e,'tide',(rage?.79:.94)+roll(e)*.24);
+        let warning=(rage?.79:.94)+roll(e)*.24;
+        // A slow first-phase crest can still be crossing when the boss
+        // reaches half HP. Leave room to land even on this transition.
+        for(const w of g.waves)if(w.source===e&&w.left===undefined){
+          const wall=w.vx>0?e.gate.x:e.f.x;
+          warning=Math.max(warning,(wall-w.x)/w.vx+.5);
+        }
+        start(e,'tide',warning);
         g.emit('tide',e.x,e.y);
         break;
+      }
       case 2:
         if(e.mode%2===0){
           e.mirror=0;
@@ -160,25 +196,32 @@ const Duels=(()=>{
         break;
       case 'tide':
         if(!e.timer){
-          for(const side of [-1,1])g.waves.push({x:e.x,y:e.y,vx:side*e.swell,source:e,echo:rage});
+          // Rebound from the nearer wall. The other crest stays ahead of
+          // the slower return, so the knight cannot be pinched between them.
+          const near=e.x-e.f.x<e.gate.x-e.x?-1:1;
+          for(const side of [-1,1])g.waves.push({x:e.x,y:e.y,vx:side*e.swell,source:e,echo:rage&&side===near});
           for(const f of highLedges(g,e)){
             const dir=flow(e,f);
-            const left=f.x-18,right=f.x+f.w+18;
-            g.waves.push({x:dir>0?left:right,y:f.y,vx:dir*e.swell*.86,source:e,echo:rage,left,right});
+            // Preserve the time to cross each ledge despite the shorter path.
+            const speed=e.swell*.86*(f.w-2*crestRadius)/(f.w+36);
+            g.waves.push(ledgeWave(f,dir,speed,e));
           }
           g.emit('crest',e.x,e.y);
-          // Surf away from melee range. At the edge, cut back across
-          // the arena under the player's jump instead of pinning a corner.
-          const side=Math.sign(e.x-p.x)||1;
-          const dest=clampX(e,e.x+side*154);
-          start(e,'surf',.59,Math.abs(dest-e.x)>83?dest:clampX(e,e.x-side*242));
-          e.cool=rage?.08:.17;
+          startSurf(e,p,rage);
         }
         break;
-      case 'surf':
-        e.x=lerp(e.from,e.to,u);e.y=e.f.y-15*Math.sin(Math.PI*u);
-        if(!e.timer)e.y=e.f.y;
+      case 'surf':{
+        const next=lerp(e.from,e.to,u);
+        // If the knight closes in mid-surf, brake in place. Never steer
+        // through the player or snap backward to force a separation.
+        if((next-e.x)*(p.x-e.x)>0&&Math.abs(next-p.x)<surfGap){
+          e.from=e.to=e.x;
+        }else e.x=next;
+        e.y=e.f.y-15*Math.sin(Math.PI*u);
+        if(!e.timer){e.y=e.f.y;start(e,'rest',.27);}
         break;
+      }
+      case 'rest':break;
       case 'lane':
         if(!e.timer)start(e,'lunge',Math.abs(e.to-e.x)/(rage?670:536),e.to);
         break;
@@ -236,13 +279,27 @@ const Duels=(()=>{
   function waves(g,dt){
     const p=g.p;
     for(const w of g.waves){
-      w.x+=w.vx*dt;
-      const left=w.left??w.source.f.x,right=w.right??w.source.gate.x;
-      if(w.x<left||w.x>right){
-        if(!w.echo){w.gone=true;continue;}
-        w.x=w.vx<0?left:right;w.vx*=-.87;w.echo=false;
-        g.emit('crest',w.x,w.y);
+      const ledge=w.left!==undefined;
+      if(w.last){w.gone=true;continue;}
+      if(w.pause>0){
+        w.pause=Math.max(0,w.pause-dt);
+        if(w.pause>0)continue;
+        g.emit('rebound',w.x,w.y);
       }
+      if(w.fresh)w.fresh=false;
+      else w.x+=w.vx*dt;
+      const left=ledge?w.left+crestRadius:w.source.f.x;
+      const right=ledge?w.right-crestRadius:w.source.gate.x;
+      if(w.vx<0?w.x<=left:w.x>=right){
+        w.x=w.vx<0?left:right;
+        if(w.echo){
+          w.vx*=-returnSpeed;w.echo=false;w.returning=true;
+          w.pause=turnTime;
+          continue;
+        }else if(ledge)w.last=true;
+        else{w.gone=true;continue;}
+      }
+      if(ledge&&(p.x<w.left||p.x>=w.right))continue;
       if(Math.abs(w.x-p.x)<15&&p.y>w.y-22&&p.y<w.y+18&&!p.dash)g.die('wave',{x:w.x,y:w.y-10});
     }
     g.waves=g.waves.filter(w=>!w.gone);
@@ -253,7 +310,8 @@ const Duels=(()=>{
       case 'echo':return 'AFTERSHOCK   /   JUMP AGAIN';
       case 'cross':case 'cut':return 'CROSSCUT   /   STEP OUT OF THE X';
       case 'sun':case 'blaze':return 'SUNFALL   /   LEAVE THE GOLD';
-      case 'tide':return e.hp<=e.max/2?'RIPTIDE   /   WATCH THE RETURN':'BOTH LEVELS   /   JUMP OR DASH';
+      case 'rest':return 'LANDED   /   STRIKE';
+      case 'tide':return e.hp<=e.max/2?'GOLD RETURNS   /   USE THE LEDGES':'BOTH LEVELS   /   JUMP OR DASH';
       case 'lane':case 'lunge':return 'LUNGE   /   JUMP OR DASH';
       case 'dizzy':return 'OPEN   /   STRIKE';
     }
@@ -262,6 +320,6 @@ const Duels=(()=>{
     if(e.enraged)return 'WINGED   /   RETURN PITS ONLY';
     return e.hp<=e.max/2?'RAGE':'';
   }
-  return {roll,highLedges,flow,roster,update,rise,prepare,after,mirror,muzzle,waves,cue};
+  return {roll,crestRadius,turnTime,returnSpeed,ledgeWave,highLedges,flow,roster,update,rise,prepare,after,mirror,muzzle,waves,cue};
 })();
 if(typeof module!=='undefined')module.exports=Duels;

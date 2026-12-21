@@ -155,6 +155,7 @@ function effects(name,x,y,line){
     case 'slam':shake=5;beep(142,36,.34,'triangle',.28);puff(x,y,28,[gold,ivory],177);break;
     case 'stun':beep(1084,284,.36,'sine',.08);break;
     case 'tide':beep(174,492,.55,'triangle',.09);break;
+    case 'rebound':beep(537,95,.26,'sawtooth',.026);break;
     case 'crest':beep(537,95,.26,'sawtooth',.026);puff(x,y,13,[ivory,'#7aefff'],97);break;
     case 'cross':beep(1140,530,.3,'triangle',.11);beep(860,1280,.3,'triangle',.085,.29);break;
     case 'sun':beep(392,523,.32,'sine',.14);beep(523,784,.42,'sine',.12,.34);break;
