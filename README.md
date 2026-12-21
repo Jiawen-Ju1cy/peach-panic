@@ -64,7 +64,7 @@ The knight drags a greatsword and plants the tip automatically when jumping. Tap
 
 ## Time trials and the feast
 
-Press **L** or the trophy for the leaderboard. The first tab keeps the fastest full run per player, Best splits shows the quickest run between each pair of flags including flag 11 to EXIT, and All finishes lists every clear. The two difficulties are ranked separately. The seven-second feast begins after the clock stops. Press Esc to skip or replay it from the finish screen.
+Press **L** or the trophy for the leaderboard. The first tab keeps the fastest full run per player, Best splits shows the quickest run between each pair of flags including flag 11 to EXIT, and All finishes lists every clear. The two difficulties are ranked separately. The clock stops at EXIT. The seven-second feast leads into the credits and special thanks, then the leaderboard opens. Choose **Back** to see your run summary or **Replay ending** to watch again. Press Esc or Enter to skip the feast, then again to skip the credits. Practice runs and replays return directly to the summary.
 
 The full timer includes failed attempts. A split measures the successful attempt since the last flag or respawn. Saved games keep the full clock. Using flight or a Hardcore rewind makes subsequent times ineligible. Timing uses the fixed 120 Hz game clock, excluding menus.
 

@@ -137,6 +137,10 @@ function knight(p,t,alpha=1){
     R(x-4,y-5,10,5,ink);R(x-3,y-4,7,2,'#676686');R(x+2,y-4,2,1,'#d3c5c7');
   }
   c.translate(0,bob);
+  if(p.bow){
+    // Hinge at the waist so both boots and the sword tip stay planted.
+    c.translate(0,-7);c.rotate(.58*p.bow);c.translate(0,7);
+  }
   sprite(['   xxxxxxxxxxx',' xxamsmmmmmmmax','xamsmxddmaammdx','xmmmdxdxdddmmmx',' xddxdmmammaadx','  xxdddmmaamddx','   xdxdmmamddx','   xxxxxoooxxx','   xbbbdoyodxx','  xdddmxxxdmmx','  xdmmdxdxdmdx','  xxxxxxxx xxx'],-8+Math.round(lean/2),-17);
   drawHelmet(lean,-25);
   if(p.ready===false&&!p.dash&&!p.floor&&!p.finalePose){

@@ -1,7 +1,13 @@
 'use strict';
-// A seven-second, deterministic cutscene. All coordinates are half-resolution.
+// The feast and curtain call use the same clock, independent of the run timer.
 const Feast=(()=>{
   const pink='#ff829c',cream='#fff2c5',plum='#622648',syrup='#e44369',jam='#a32d54';
+  const feastEnd=7,thanksAt=11.5,duration=15.5;
+  const roles=['Director','Game Designer','Art Director','Music Director'];
+  const author='Ju1cy',thanks=['Jiaming Zhang','Peaches'];
+  const labels=['The All-Peach Feast', 'Credits. '+roles.map(role=>role+', '+author).join('. '),
+    'Special Thanks. '+thanks.join(' and ')+'.'];
+  const part=t=>t<feastEnd?0:t<thanksAt?1:2;
   const pile=[];
   for(let j=0;j<4;j++)for(let i=0;i<=3-j;i++){
     pile.push({x:155+i*32+j*16,y:132-j*20,id:pile.length,cut:1.16+.58*(2-Math.min(2,j))+.036*i});
@@ -10,7 +16,9 @@ const Feast=(()=>{
     [1.68,880,90],[1.76,146,42],[1.85,560,1180],[2.24,1090,75],[2.34,140,35],
     [2.52,413,1250],[2.73,340,1100],[2.95,296,987],[3.5,523,523],[3.64,659,659],
     [3.78,784,784],[3.92,1047,1047],[4.61,288,80],[4.72,612,277],[5.39,323,77],
-    [5.51,554,232],[6.02,146,65],[6.3,784,784],[6.47,1046,1046]];
+    [5.51,554,232],[6.02,146,65],[6.3,784,784],[6.47,1046,1046],
+    [7.22,392,392],[7.4,494,494],[7.58,587,587],[7.76,784,784],
+    [11.69,587,587],[11.93,784,784],[12.22,988,988],[13.06,1175,1175]];
   function soundAt(a,b){
     for(const [t,f,g] of cues)if(a<t&&b>=t)beep(f,g,f===g?.3:.16,f>800&&g<100?'sawtooth':'triangle',f>800&&g<100?.044:.115);
   }
@@ -134,7 +142,83 @@ const Feast=(()=>{
       for(const i of [0,1,2,3])glint(101+i*41,42+Math.sin(t*4+i)*7,2+i%2);
     }
   }
+  // Five-bit rows for the two marquee titles keep the lettering crisp at 1x.
+  const letters={
+    A:[14,17,17,31,17,17,17],C:[15,16,16,16,16,16,15],D:[30,17,17,17,17,17,30],
+    E:[31,16,16,30,16,16,31],H:[17,17,17,31,17,17,17],I:[31,4,4,4,4,4,31],
+    K:[17,18,20,24,20,18,17],L:[16,16,16,16,16,16,31],N:[17,25,25,21,19,19,17],
+    P:[30,17,17,30,16,16,16],R:[30,17,17,30,20,18,17],S:[15,16,16,14,1,1,30],
+    T:[31,4,4,4,4,4,4]
+  };
+  function marquee(text,y,size){
+    const half=Math.round((text.length*6-1)*size/2);
+    for(const side of [-1,1])glint(320+side*(half+24),y+3*size,6);
+    for(let i=0;i<text.length;i++){
+      const rows=letters[text[i]];
+      if(!rows)continue;
+      for(let j=0;j<7;j++)for(let k=0;k<5;k++)if(rows[j]&(16>>k)){
+        const x=320-half+(6*i+k)*size;
+        R(x,y+j*size+4,size,size,'#9d425c');
+        R(x,y+j*size,size,size,j<2?cream:j<5?gold:'#ffa95b');
+      }
+    }
+  }
+  function caption(text,x,y,size,color,align='center'){
+    c.font='900 '+size+'px "Segoe UI",sans-serif';
+    c.textAlign=align;c.textBaseline='middle';
+    c.fillStyle=ink;c.fillText(text,x,y+3);
+    c.fillStyle=color;c.fillText(text,x,y);
+  }
+  function credits(t,map){
+    const age=t-feastEnd,last=t>=thanksAt,u=last?t-thanksAt:age;
+    c.save();
+    skyline(map,map.width-640,0,t);
+    R(0,0,640,360,'#130f2ad9');
+    for(let i=0;i<76;i++){
+      const x=(53+i*173)%640,y=(13+i*i*11)%296;
+      if(x>116&&x<524)continue;
+      if(Math.sin(age*3+i*19)>.93)glint(x,y,3);
+      else R(x,y,2,2,i%3?'#998ec2':cream);
+    }
+    // Both pages share a rooftop. The cast meets in the middle for the bow.
+    R(0,319,640,41,ink);R(0,319,640,3,'#ffa986');R(0,322,640,5,'#875072');
+    const walk=ease(age/4.6),x=48+walk*181;
+    const bow=Math.sin(Math.PI*clamp((u-1.37)/.87,0,1))**2;
+    knight({x,y:319,vx:age<4.45?62:0,face:1,floor:{x:0,w:640},bow:last?bow:0},age);
+    for(let i=0;i<3;i++){
+      const hop=(age-i*.14)*2.4,phase=hop-Math.floor(hop);
+      const h=last?0:4*phase*(1-phase)*14*(1-ease((age-4)/.5));
+      const px=533+35*i-185*walk,land=u-1.43-i*.14;
+      const jump=last&&land>0&&land<.5?360*land*(.5-land):0;
+      peach({id:i,x:px,prevX:px,y:319-h-jump,dir:-1,recoil:0,wind:0,
+        squish:last&&land>=.5?Math.max(0,.26-(land-.5)):0},age);
+    }
+    if(last&&u>1.24){
+      c.save();c.translate(286,290-15*ease((u-1.24)/.37));c.scale(2,2);
+      sprite([' xx  xx ','xppxxrrx','xwprrrrx','xprrrrbx',' xrrrbx','  xrbx','   xx'],-4,-4);
+      c.restore();
+    }
+    const fade=ease(u/.25)*ease(((last?duration:thanksAt)-t)/.28);
+    c.globalAlpha=fade;
+    marquee(last?'SPECIAL THANKS':'CREDITS',last?46:32,last?5:4);
+    if(last){
+      caption(thanks[0],320,134,46,ivory);
+      caption('&',320,178,23,gold);
+      caption(thanks[1],320,219,46,pink);
+    }else{
+      for(let i=0;i<roles.length;i++){
+        const reveal=ease((u-.12-i*.18)/.25),y=102+i*41+(1-reveal)*8;
+        c.globalAlpha=fade*reveal;
+        caption(roles[i],318,y,21,'#e1d9ed','right');
+        R(338,y-2,4,4,gold);
+        caption(author,362,y,26,pink,'left');
+      }
+    }
+    c.globalAlpha=1-ease(age/.24)*ease((duration-t)/.25);R(0,0,640,360,ink);
+    c.restore();
+  }
   function draw(t,map){
+    if(t>=feastEnd)return credits(t,map);
     skyline(map,map.width-640,0,t);
     c.save();c.scale(2,2);
     if(t<3.26)chop(t);else dinner(t);
@@ -151,6 +235,7 @@ const Feast=(()=>{
     c.font='bold 10px Consolas, monospace';c.textAlign='center';c.fillStyle=cream;
     c.fillText(t<3.26?'MIDNIGHT AT THE SUMMIT':t<6.08?'THE ALL-PEACH FEAST':'BURP!   +1 PEACH',160,171);
     c.restore();
+    if(t>feastEnd-.22){c.save();c.globalAlpha=ease((t-feastEnd+.22)/.22);R(0,0,640,360,ink);c.restore();}
   }
-  return {draw,soundAt,duration:7};
+  return {draw,soundAt,duration,feastEnd,thanksAt,part,labels};
 })();

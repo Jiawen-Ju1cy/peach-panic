@@ -205,7 +205,7 @@ function effects(name,x,y,line){
         furthest=world.map.width;save();
       }
       if(!world.assisted){Ghost.finish(world);Ranks.finish(world);}
-      beginFeast();
+      beginFeast(true);
       [523,659,784,1047].forEach((n,j)=>beep(n,n,.25,'square',.04,j*.085));puff(x,y,44,[gold,'#66ffbd',ivory],221);break;
   }
 }
@@ -395,23 +395,38 @@ function dialog(type){
     add('p','Time '+fmt(world.total)+'   •   Deaths '+world.deaths+'   •   KOs '+world.kills);
     add('p',world.assisted?'Practice run · No record saved':$('modeName').textContent+' best  '+fmt(record));
     action('Leaderboard (L)',()=>dialog('scores'));
-    action('Replay feast',beginFeast);
+    action('Replay ending',()=>beginFeast(false));
     action('New run (Enter)',()=>start(),true);
     action('City map',()=>dialog('select'));
   }
 }
-function beginFeast(){
+const sceneHint=$('scene').ariaLabel;
+let showBoardAfterEnding=false;
+function labelEnding(index){
+  $('scene').ariaLabel=Feast.labels[index];
+  $('skip').textContent=index?'Skip credits · Esc':'Skip feast · Esc';
+}
+function beginFeast(firstClear){
   closeMenu();won=Feast.duration;toast=0;
+  showBoardAfterEnding=firstClear&&!world.assisted;
+  labelEnding(0);
   $('frame').classList.add('cinema');
   $('skip').hidden=false;
   for(const id of ['difficulty','select','rank','pause'])$(id).disabled=true;
 }
 function endFeast(){
   won=0;$('frame').classList.remove('cinema');$('skip').hidden=true;
+  $('scene').ariaLabel=sceneHint;
   for(const id of ['difficulty','select','rank','pause'])$(id).disabled=false;
-  draw();dialog('win');
+  draw();dialog(showBoardAfterEnding?'scores':'win');
 }
-$('skip').onclick=endFeast;
+function skipEnding(){
+  if(won>Feast.duration-Feast.feastEnd+1e-7){
+    won=Feast.duration-Feast.feastEnd;
+    labelEnding(1);
+  }else if(won>0)endFeast();
+}
+$('skip').onclick=skipEnding;
 $('rank').onclick=()=>mode==='scores'?resume():dialog('scores');
 function retry(){
   saveDistance();
@@ -441,7 +456,7 @@ const controls=['KeyB','KeyG','KeyV','KeyL','KeyO','KeyS','ArrowDown','Tab','Arr
 function key(code){
   unlockAudio();
   if(won>0&&!['KeyM','KeyN','KeyF'].includes(code)){
-    if(['Escape','Enter'].includes(code))endFeast();
+    if(['Escape','Enter'].includes(code))skipEnding();
     return;
   }
   if(mode==='entrance')return Entrance.key(code);
@@ -501,6 +516,8 @@ function tick(){
   if(won>0){
     const before=Feast.duration-won;
     won-=stepTime;Feast.soundAt(before,before+stepTime);
+    const after=Feast.duration-won;
+    if(Feast.part(before)!==Feast.part(after))labelEnding(Feast.part(after));
     if(won<1e-7)endFeast();
     return;
   }
