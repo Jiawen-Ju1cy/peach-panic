@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-const {Game,stepTime}=require('./engine');
-const pose=vm.runInNewContext(fs.readFileSync(require.resolve('./art.js'),'utf8')+'\nswordPose',{ink:'#000',clamp:(v,a,b)=>Math.min(b,Math.max(v,a))});
+const {Game,stepTime,BLADE,groundSword}=require('./engine');
+const pose=vm.runInNewContext(fs.readFileSync(require.resolve('./art.js'),'utf8')+'\nswordPose',{BLADE,groundSword,ink:'#000',clamp:(v,a,b)=>Math.min(b,Math.max(v,a))});
 for(const hold of [false,true])for(const dir of [1,-1])for(const vx of [0,170])for(const moving of [false,true]){
   const g=new Game(),p=g.p,f=g.map.flags[0].f;
   g.foes=[];g.locals=[];g.center=-Infinity;

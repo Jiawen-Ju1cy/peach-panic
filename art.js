@@ -42,7 +42,6 @@ function drawHelmet(x,y){
   }
   c.restore();
 }
-const BLADE=48;
 const ease=u=>{u=clamp(u,0,1);return u*u*(3-2*u);};
 function swordPose(p,bob){
   if(p.attack>0){
@@ -73,7 +72,7 @@ function swordPose(p,bob){
     const u=ease(1-p.cool/.11);
     return {x:-6-2*u,y:-14+(y+14)*u,angle:.1-u*(Math.PI+.1+Math.asin(-y/BLADE))};
   }
-  if(p.floor)return {x:-8,y,angle:Math.PI-Math.asin(-y/BLADE),drag:true};
+  if(p.floor)return groundSword(p,p.bladeBob??bob);
   return {x:-8,y,angle:2.91-Math.max(0,-p.vy/722)*.54};
 }
 function greatsword(p,pose,t){
@@ -90,12 +89,14 @@ function greatsword(p,pose,t){
   // The slanted lower edge leaves only the far corner touching the floor.
   R(-8,-2,19,5,ink);R(-6,-1,14,2,'#a64f48');
   R(-8,-3,4,7,ink);R(-7,-2,2,5,gold);
-  poly([[6,-7],[14,-8],[BLADE,0],[42,9],[13,9],[6,5]],'#100f23');
+  poly(bladeOutline,'#100f23');
   poly([[8,-5],[14,-6],[45,1],[41,7],[14,7],[8,4]],'#acbdd6');
   poly([[9,-4],[14,-5],[42,1],[39,4],[13,4],[9,2]],'#4a506e');
   poly([[13,4],[39,4],[45,1],[41,7],[14,7]],'#eefaff');
   poly([[20,4],[25,4],[28,7],[23,7]],'#9fb5d4');
-  R(11,-2,17,4,'#24233f');R(12,-1,13,1,'#86eeff');
+  R(11,-2,17,4,'#24233f');
+  R(12,-1,13,1,p.cool>0&&!swing?'#644166':'#86eeff');
+  if(p.cool>0&&!swing)R(12,-1,13*(1-p.cool/.11),1,gold);
   R(29,0,4,1,'#29304b');R(16,-5,5,1,ivory);
   R(4,-10,5,21,ink);R(5,-9,3,19,'#cb752b');R(5,-9,2,18,gold);
   R(7,-10,5,3,ink);R(7,8,5,3,ink);R(7,-9,4,1,gold);R(7,9,4,1,gold);
@@ -138,6 +139,10 @@ function knight(p,t,alpha=1){
   c.translate(0,bob);
   sprite(['   xxxxxxxxxxx',' xxamsmmmmmmmax','xamsmxddmaammdx','xmmmdxdxdddmmmx',' xddxdmmammaadx','  xxdddmmaamddx','   xdxdmmamddx','   xxxxxoooxxx','   xbbbdoyodxx','  xdddmxxxdmmx','  xdmmdxdxdmdx','  xxxxxxxx xxx'],-8+Math.round(lean/2),-17);
   drawHelmet(lean,-25);
+  if(p.ready===false&&!p.dash&&!p.floor&&!p.finalePose){
+    // Dark visor when the air dash has been spent.
+    R(lean-3,-24,4,2,'#76557e');R(lean+3,-24,4,2,'#76557e');
+  }
   sprite(['xxxxxxxxxxxxxxxxxxx','xbrrrrrrrpppprrrrbx',' xbbrrrrrrrrrrrrbx','   xbbbbbbbbbooyx','      xxxxxxxxox'],-10+Math.round(lean/2),-19);
   c.restore();
   if(pose.swing)greatsword(p,pose,t);
@@ -147,6 +152,30 @@ function knight(p,t,alpha=1){
   c.restore();
 }
 
+// Use the existing KO interval. The helmet carries on without its owner.
+function looseHelmet(g){
+  const p=g.p,u=clamp((.49-g.dead)/.49,0,1);
+  const side=Math.sign(p.x-g.impact?.x)||-p.face;
+  const height=g.cause==='fall'?110:64;
+  const y=p.y-25-height*4*u*(1-u);
+  c.save();c.translate(Math.round(p.x+side*72*u),Math.round(y));
+  c.scale(side,1);c.rotate(2*Math.PI*ease(u*1.32));
+  drawHelmet(0,0);
+  // Two startled eyes pop out of the visor near the apex.
+  if(u>.14){
+    for(const dx of [-2,4]){
+      const r=u<.78?3:2;
+      disk(dx,1,r+1,ink);disk(dx,1,r,ivory);
+      R(dx,1,2,2,ink);
+    }
+  }
+  c.restore();
+  if(u>.45&&u<.94){
+    const x=p.x+side*72*u;
+    const v=y-26-4*Math.sin(u*Math.PI);
+    R(x-2,v-1,6,13,ink);R(x,v,2,6,gold);R(x,v+8,2,2,ivory);
+  }
+}
 const fruit=[
 '              xx',
 '             xhpx',
@@ -189,6 +218,27 @@ function squashPose(remaining){
   if(u<.54)return .26+.74*Math.cos((u-.17)/.37*Math.PI);
   return -.48*Math.cos((u-.54)/.46*2*Math.PI)*(1-u)/.46;
 }
+function sproutingPeach(e,t){
+  const u=1-e.sprout/.85,spread=11+14*(1-u);
+  const color=e.sprout<.26?'#ff6c7c':gold;
+  c.save();c.translate(Math.round(e.x),Math.round(e.y));
+  R(-18,-2,36,3,ink);R(-16,-1,32,1,color);
+  for(const side of [-1,1]){
+    c.save();c.scale(side,1);
+    line(spread+6,-9,spread,-5,ink,4);line(spread,-5,spread+6,-1,ink,4);
+    line(spread+7,-9,spread+1,-5,color,2);line(spread+1,-5,spread+7,-1,color,2);
+    for(let i=0;i<3;i++){
+      const a=(t*2+i/3)%1;
+      R(6+i*3,-3-a*19,2,2,i===1?ivory:color);
+    }
+    c.restore();
+  }
+  c.save();c.translate(0,-1);c.scale(.3+.45*u,.2+.65*u);leaves(t,0,false);c.restore();
+  disk(0,-3-u*7,5,ink);disk(0,-3-u*7,4,'#ff7d93');R(-2,-5-u*7,2,2,ivory);
+  const y=-25-u*10+Math.sin(16*t)*2;
+  R(-3,y,6,12,ink);R(-1,y+2,2,5,color);R(-1,y+8,2,2,ivory);
+  c.restore();
+}
 function peach(e,t){
   const recoil=e.recoil/.18,dir=recoil>.56?e.spitDir:e.dir;
   const charge=e.wind>0?clamp(1-e.wind/e.windLength,0,1):0;
@@ -196,6 +246,13 @@ function peach(e,t){
   const move=Math.abs(e.x-e.prevX)>.01;
   c.save();c.translate(Math.round(e.x),Math.round(e.y));c.scale(dir,1);
   if(e.boss)c.scale(2,2);
+  if(e.enraged){
+    royalFlight(e,t);
+    for(let j=0;j<10;j++){
+      const u=(t*1.7+j*.37)%1,x=(j%2?1:-1)*(11+Math.sin(j*7+u*3)*4);
+      R(x,-4-u*22,2,3,j%3?'#ff634b':gold);
+    }
+  }
   if((e.relay||e.stationary)&&!e.lockX){
     for(const d of [-1,1]){
       c.save();c.scale(d,1);c.translate(11,-7);
@@ -244,8 +301,9 @@ function peach(e,t){
   }else if(squash>.2)R(2,-9,4,2,ink);
   else{R(1,-10,2,2,ink);R(5,-10,2,2,ink);R(2,-9,4,2,ink);}
   if(e.boss){
-    sprite(['x     x     x','xyx  xyx  xyx','xyyxxwyyxxyyx','xyyyyyyyyyyyx',' xyyyrrryyyx',' xooooooooox',' xxxxxxxxxxx'],-6,-30);
-    R(-4,-26,9,2,['#70ebda','#cb90fa','#ff8c63',gold][e.gate.rank]);
+    regalia(e,t);
+  }else if(e.summoned){
+    sprite(['xx  xx  xx','xyxxyyxxyx',' xoyyyyox ',' xxxxxxxx '],-5,-24);
   }else if(e.key!=='C'){
     const color={F:gold,T:'#73eaff',M:'#c594ff'}[e.key];
     R(-9,-18,19,3,ink);R(-8,-17,17,1,color);
@@ -260,6 +318,10 @@ function peach(e,t){
       const size=Math.ceil(3*(1-u));
       R(x,y,size,size,j===1?ivory:'#ff86ab');
     }
+  }
+  if(e.shove){
+    const side=-Math.sign(e.shove)*dir;
+    for(let j=0;j<3;j++)R(side*(15+j*3)-(side<0?7:0),-15+j*5,7,1,j===1?gold:ivory);
   }
   if(!e.boss){
     const len=e.max*7;
@@ -287,13 +349,20 @@ function peach(e,t){
 
 function launchCue(p,peach,pad){
   const onMark=p.floor===pad.f&&p.x>=pad.start&&p.x<=pad.end+6&&p.x>peach.x;
-  const ready=onMark&&peach.hp>0&&p.x-peach.x<=61;
-  return {onMark,ready};
+  const gap=p.x-peach.x;
+  const waiting=onMark&&peach.hp>0;
+  const ready=waiting&&gap<=61;
+  const soon=waiting&&!ready&&gap<=61+pad.speed*.23;
+  return {onMark,ready,soon};
+}
+function launchCenter(pad){
+  // On the pier, the second shot crosses the far edge of the strip early.
+  return pad.id===0?pad.start+13:Math.round((pad.start+pad.end)/2);
 }
 function launchGuide(g,pad,t){
   const p=g.p,peach=g.foes[pad.peach],{start,end,f,dest}=pad;
-  const center=Math.round((start+end)/2);
-  const {ready,onMark}=launchCue(p,peach,pad);
+  const center=launchCenter(pad);
+  const {onMark,ready,soon}=launchCue(p,peach,pad);
   const tint=ready?'#ffdf4d':'#49ffda';
   R(start-2,f.y-2,end-start+4,11,ink);
   R(start,f.y,end-start,2,tint);
@@ -301,6 +370,17 @@ function launchGuide(g,pad,t){
     line(i,f.y+3,i+3,f.y+5,tint,2);line(i,f.y+7,i+3,f.y+5,tint,2);
   }
   R(dest.x,dest.y,Math.min(72,dest.w),3,'#61ffd8');
+  if(pad.id===0){
+    R(center-12,f.y-3,24,4,ink);
+    R(center-10,f.y-2,20,2,ready?gold:ivory);
+  }
+  if(soon){
+    const d=(p.x-peach.x-61)/pad.speed/.23;
+    for(const side of [-1,1]){
+      const x=p.x+side*(11+15*d),y=f.y-43;
+      for(const sign of [-1,1])line(x,y,x+side*4,y+sign*4,gold,2);
+    }
+  }
   // Example arc from the upper-right side, with no steering.
   if(p.x<f.x-150||p.x>dest.x+12||p.spring)return;
   const target=pad.relay===undefined?dest:g.foes[pad.relay];
@@ -314,7 +394,7 @@ function launchGuide(g,pad,t){
     R(x-n-1,y-n-1,n*2+3,n*2+3,'#19142eb3');R(x-n,y-n,n*2+1,n*2+1,tint);
   }
   if(ready){
-    const x=Math.round(p.x),y=f.y-49+Math.sin(18*t)*2;
+    const x=Math.round(p.x),y=f.y-59+Math.sin(18*t)*2;
     for(const [size,col] of [[5,ink],[2,tint]]){
       line(x,y,x,y+13,col,size);
       line(x-6,y+6,x,y,col,size);line(x,y,x+6,y+6,col,size);
@@ -350,16 +430,16 @@ function exitDoor(x,y,locked,t){
 function aimLine(e){
   if(e.wind<=0)return;
   const color=e.wind<.16?'#ff393d':'#ffdf80';
-  const spread=e.action==='fan'?(e.boss&&e.hp<=e.max/2?[-.48,-.24,0,.24,.48]:[-.33,0,.33]):[0];
-  for(const a of spread){
+  const origin=fights.muzzle(e);
+  for(const a of shotAngles(e)){
     for(let i=8;i<315;i+=10){
-      const x=e.x+e.dir*e.w+Math.cos(e.angle+a)*i,y=e.y-e.h*.6+Math.sin(e.angle+a)*i;
+      const x=origin.x+Math.cos(e.angle+a)*i,y=origin.y+Math.sin(e.angle+a)*i;
       R(x-1,y-1,5,3,'#4e1c4266');R(x,y,3,1,color);
     }
   }
 }
-function marker(f,lit,t){
-  const x=f.x+21,y=f.y,col=lit?'#4cffbf':gold;
+function marker(f,lit,t,flag){
+  const x=f.mark===0?f.x+21:flag.x-12,y=f.y,col=lit?'#4cffbf':gold;
   R(x-5,y-4,13,4,ink);R(x,y-52,3,50,ink);R(x+1,y-51,1,45,ivory);
   for(let i=0;i<23;i++){
     const u=y-50+Math.sin(t*5-i*.2)*i*.09;
@@ -392,7 +472,7 @@ function scenery(g,t,left,top){
   for(const f of g.floors){
     if(f.x+f.w<left-10||f.x>left+650)continue;
     rooftop(f,g.zone,top);
-    if(f.mark!==undefined)marker(f,f.mark<=g.flag,t);
+    if(f.mark!==undefined)marker(f,f.mark<=g.flag,t,g.map.flags[f.mark]);
   }
   for(const pad of g.map.springs){
     if(pad.dest.x+150>left&&pad.start<left+650)launchGuide(g,pad,t);
@@ -406,6 +486,10 @@ function scenery(g,t,left,top){
       R(x-1,y-10-j*10,3,5,lit);
     }
     disk(x,y-68,14,ink);disk(x,y-68,12,lit);
+    for(let i=0;i<2;i++){
+      R(x-10+i*11,y-90,10,6,ink);
+      R(x-9+i*11,y-89,8,4,i<e.hp?lit:'#544664');
+    }
     line(x+7,y-72,x-6,y-72,ink,3);line(x+7,y-72,x+7,y-64,ink,3);
     line(x+7,y-64,x+2,y-64,ink,3);
     line(x-6,y-72,x-1,y-77,ink,3);line(x-6,y-72,x-1,y-67,ink,3);
@@ -438,9 +522,9 @@ function scenery(g,t,left,top){
 }
 function projectile(b,t){
   c.save();c.translate(Math.round(b.x),Math.round(b.y));
-  const color=b.back?'#55ffec':'#ff4739';
+  const color=b.back?'#55ffec':b.riposte?'#ce74ff':'#ff4739';
   c.rotate(Math.atan2(b.vy,b.vx));
-  disk(0,0,10,b.back?'#46ffcd44':'#ff472b50');
+  disk(0,0,10,b.back?'#46ffcd44':b.riposte?'#bb48fe80':'#ff472b50');
   const trail=b.back?20:Math.min(20,Math.round((2.4-b.life)*Math.hypot(b.vx,b.vy)));
   if(trail>5){R(-trail,-1,trail-3,3,color);R(3-trail,0,trail-5,1,ivory);}
   if(trail>14){R(-15,-4,6,1,color);R(-12,4,5,1,color);}

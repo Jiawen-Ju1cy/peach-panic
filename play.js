@@ -1,6 +1,12 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const storageKey='goose.compact.v1';
+const practiceKey='peach.practice.v1.';
+const practiceSlots=[null,null];
+function validCheckpoint(cp){
+  return cp&&[cp.flag,cp.deaths,cp.kills].every(v=>Number.isSafeInteger(v)&&v>=0)
+    &&Number.isFinite(cp.total)&&cp.total>=0;
+}
 let sound=true,music=true,record=null,furthest=0,hardcore=false,normalSave=null;
 const stats=[{time:null,far:0},{time:null,far:0}];
 try{
@@ -14,9 +20,29 @@ try{
     if(best?.far>0&&Number.isFinite(best.far))stats[i].far=best.far;
   }
   const cp=data.normalSave;
-  if(cp&&[cp.flag,cp.deaths,cp.kills].every(v=>Number.isSafeInteger(v)&&v>=0)
-    &&Number.isFinite(cp.total)&&cp.total>=0)normalSave=cp;
+  if(validCheckpoint(cp))normalSave=cp;
 }catch{}
+for(const i of [0,1]){
+  try{
+    const cp=JSON.parse(localStorage.getItem(practiceKey+i));
+    if(validCheckpoint(cp))practiceSlots[i]=cp;
+  }catch{}
+}
+function savePractice(){
+  const cp=world.checkpoint(),i=+hardcore;
+  practiceSlots[i]=cp;
+  try{localStorage.setItem(practiceKey+i,JSON.stringify(cp));return true;}
+  catch{return false;}
+}
+function practiceAt(cp){
+  if(!unlocked||!validCheckpoint(cp)||!world.map.flags[cp.flag])return;
+  saveDistance();
+  Review.reset(true);world.restore(cp,true,true);
+  closeMenu();won=shake=0;
+  const stored=savePractice();
+  message('Practice · Flag '+(world.flag+1)+(world.practiceHalf?' · Half HP':'')+(stored?'':' · This session only'));
+  draw();
+}
 function save(){
   stats[+hardcore]={time:record,far:furthest};
   try{
@@ -65,15 +91,16 @@ let world,mode='',shake=0,clock=0,toast=0,won=0;
 let particles=[],trails=[];
 let unlocked=false,logoTaps=0,firstTap=0;
 function saveDistance(){
-  if(!world.assisted){rememberFlag();furthest=Math.max(furthest,world.high);save();}
+  if(world.developer&&!world.finished)savePractice();
+  else if(!world.assisted){rememberFlag();furthest=Math.max(furthest,world.high);save();}
 }
 function toggleFlight(){
   if(!unlocked||world.dead||world.finished||(mode&&mode!=='pause'))return;
   if(mode==='pause')closeMenu();
   saveDistance();
-  world.toggleFlight();syncFlight();
+  Review.reset(true);world.toggleFlight();syncFlight();
   resetKeys();trails=[];particles=[];shake=toast=0;
-  if(!world.flying)message('Flight off  ·  Practice run',1);
+  if(!world.flying)message('Practice · Flag '+(world.flag+1)+' · R to retry',1.4);
   draw();
 }
 function syncFlight(){
@@ -119,20 +146,55 @@ function effects(name,x,y,line){
       puff(x,y,19,[gold,ivory,red],213);
       if(line)message(line,.68);break;
     case 'pit':beep(750,245,.105,'triangle');puff(x,y,5,['#ff8996',ivory,'#ffcc73'],67);break;
+    case 'seed':
+      beep(325,510,.21,'triangle',.09);beep(510,690,.18,'triangle',.08,.14);break;
+    case 'summon':
+      beep(220,884,.17,'triangle',.15);puff(x,y,14,['#aff684',gold,'#ff96ab'],102);break;
+    case 'dismiss':puff(x,y,9,['#ff9dac',gold],72);break;
+    case 'beat':beep(163,105,.18,'triangle',.16);beep(195,128,.15,'triangle',.14,.17);break;
+    case 'slam':shake=5;beep(142,36,.34,'triangle',.28);puff(x,y,28,[gold,ivory],177);break;
+    case 'stun':beep(1084,284,.36,'sine',.08);break;
+    case 'tide':beep(174,492,.55,'triangle',.09);break;
+    case 'crest':beep(537,95,.26,'sawtooth',.026);puff(x,y,13,[ivory,'#7aefff'],97);break;
+    case 'cross':beep(1140,530,.3,'triangle',.11);beep(860,1280,.3,'triangle',.085,.29);break;
+    case 'sun':beep(392,523,.32,'sine',.14);beep(523,784,.42,'sine',.12,.34);break;
+    case 'strike':shake=3;puff(x,y,13,[ivory,gold,'#ff7194'],155);beep(915,66,.26,'sawtooth',.044);break;
+    case 'lane':beep(486,1555,.46,'sine',.046);break;
+    case 'mirror':case 'catch':beep(790,1413,.14,'triangle',.095);beep(1727,1440,.17,'sine',.067,.09);break;
+    case 'riposte':beep(1544,285,.16,'square',.031);break;
+    case 'shatter':puff(x,y,26,['#de99ff',ivory],191);beep(1731,463,.24,'triangle',.15);break;
+    case 'rage':
+      shake=3;beep(162,80,.38,'sawtooth',.04);puff(x,y,18,[gold,red],140);break;
+    case 'refill':
+      beep(1150,1900,.13,'sine',.09,.065);puff(x,y,12,['#44ffdf',ivory],108);
+      message('Air parry  ·  Dash ready',.68);break;
+    case 'parry':
+      beep(620,1330,.14,'triangle',.13);beep(1420,1960,.13,'sine',.06,.04);
+      puff(x,y,9,['#59ffdf',ivory,'#86eaff'],123);break;
+    case 'clank':
+      beep(380,165,.1,'triangle',.12);beep(1140,740,.12,'sine',.05);
+      puff(x,y,8,[gold,ivory,'#ff945e'],120);break;
     case 'death':
-      shake=5;message(line+' · '+percent(),1.55);
+      trails=[];shake=5;message(Review.label(line)+' · '+percent()+' · V to review',2.1);
       saveDistance();
       beep(305,189,.143,'sawtooth',.055);beep(227,87,.22,'sawtooth',.055,.12);
       puff(x,y,28,[ivory,ivory,red,gold],290);break;
-    case 'spawn':if(world)syncFlight();snapCamera=true;trails=[];particles=[];resetKeys();break;
+    case 'spawn':Review.reset();Ghost.reset();if(world)syncFlight();snapCamera=true;trails=[];particles=[];resetKeys();break;
     case 'marker':
-      Ranks.flag(world);
-      if(!world.assisted){
+      if(world.developer){
+        const stored=savePractice();
+        message('Practice flag '+(world.flag+1)+(stored?' saved':' · This session only'),1.35);
+      }else if(!world.assisted){
+        const pb=Ranks.best(hardcore,world.flag);
+        Ghost.finish(world);Ranks.flag(world);
         rememberFlag();
         furthest=Math.max(furthest,world.high);
         const stored=save();
         const label=hardcore?'Flag':stored?'Checkpoint saved':'Checkpoint · this session';
-        message(label+'  '+(world.flag+1)+' / '+world.map.flags.length,1.35);
+        const delta=world.lastSegment-pb;
+        const diff=pb===null?'First split':delta<0?'New best  −'+(Math.abs(delta)/120).toFixed(2)+'s':
+          delta===0?'Matched best':'+'+(delta/120).toFixed(2)+'s';
+        message(label+' '+(world.flag+1)+'  ·  '+fmt(world.lastSegment/120)+'  ·  '+diff,2.25);
       }
       beep(784,914,.13,'triangle');puff(x,y-5,8,[gold],97);break;
     case 'win':
@@ -141,12 +203,14 @@ function effects(name,x,y,line){
         record=Math.min(record||Infinity,world.total);
         furthest=world.map.width;save();
       }
-      Ranks.finish(world);beginFeast();
+      if(!world.assisted){Ghost.finish(world);Ranks.finish(world);}
+      beginFeast();
       [523,659,784,1047].forEach((n,j)=>beep(n,n,.25,'square',.04,j*.085));puff(x,y,44,[gold,'#66ffbd',ivory],221);break;
   }
 }
 function resetKeys(){down.clear();press.clear();}
 function start(){
+  Review.reset(true);
   record=stats[+hardcore].time;furthest=stats[+hardcore].far;
   world=new Game(effects,hardcore);
   if(!hardcore&&normalSave&&normalSave.flag<world.map.flags.length)world.restore(normalSave);
@@ -165,6 +229,10 @@ function changeMode(next){
   start();save();
 }
 function restartRun(){
+  if(world.developer){
+    practiceAt({flag:0,total:0,deaths:0,kills:0});
+    return;
+  }
   saveDistance();
   if(!hardcore)normalSave=null;
   save();start();
@@ -220,7 +288,7 @@ function dialog(type){
     const el=add('button',msg);el.onclick=fn;if(primary)el.className='main';
   }
   if(type==='scores'){
-    Ranks.show(card,hardcore,resume);
+    Ranks.show(card,hardcore,resume,world.assisted);
   }else if(type==='access'){
     card.className='access';
     add('h2','Practice mode');
@@ -241,7 +309,7 @@ function dialog(type){
         pin.value='';pin.focus();return;
       }
       pin.value='';unlocked=true;closeMenu();card.replaceChildren();
-      syncFlight();message('Developer mode  ·  Press O to fly',3);draw();
+      syncFlight();message('Developer mode · O to fly · Esc for practice flags',3);draw();
     }
     action('Unlock',submit,true);
     action('Cancel',closeMenu);
@@ -268,18 +336,59 @@ function dialog(type){
     add('h2','City map  /  '+map.zones[world.zone].name+'  '+percent());
     atlas(card);
     add('p','Flag '+(world.flag+1)+' / '+map.flags.length+'     •     Bosses '+world.squads.filter(e=>!e.hp).length+' / 4     •     Best distance '+percent(world.assisted?furthest:Math.max(world.high,furthest)));
-    add('p','Cyan triangles mark peach jumps. '+map.zones[world.zone].hint);
-    action('Back to game',resume,true);action('Restart run',()=>dialog('restart'));
+    const stage=world.flag+1,best=Ranks.best(hardcore,stage);
+    const elapsed=Math.max(0,Math.round(world.total*120)-world.segmentStart);
+    add('p','Split  '+stage+' → '+(stage===map.flags.length?'EXIT':stage+1)+'     •     '+
+      (world.assisted?'Practice':world.finished?'Final split':'Current')+'  '+fmt((world.finished?world.lastSegment:elapsed)/120)+
+      '     •     Your best  '+(best?fmt(best/120):'—'));
+    const battle=world.squads.find(e=>e.hp&&e.checkpoint===world.flag&&world.p.x<e.gate.x);
+    add('p',battle?fights.roster[battle.gate.rank].tip:'Cyan triangles mark peach jumps. '+map.zones[world.zone].hint);
+    const actions=add('div','');actions.className='mapActions';
+    const option=(label,fn,primary)=>{
+      action(label,fn,primary);actions.append(card.lastElementChild);
+    };
+    option('Back to game',resume,true);
+    option('Boss guide (B)',()=>Entrance.open());
+    option(Ghost.title(world)+' (G)',()=>{Ghost.toggle();dialog('select');});
+    option('Restart run',()=>dialog('restart'));
   }else if(type==='restart'){
     add('h2','Restart the run?');
-    add('p',hardcore?'Start again at the pier?':'This clears your saved checkpoint and sends you back to the pier.');
+    add('p',world.developer?'Reset your practice flag only? Your regular save is safe.':
+      hardcore?'Start again at the pier?':'This clears your saved checkpoint and sends you back to the pier.');
     action('Restart run',restartRun);action('Back to map',()=>dialog('select'),true);
+  }else if(type==='practice'){
+    add('h2','Practice flags');
+    add('p','Fly past a flag or pick a duel to set your practice save. R resets the fight. Practice stays off the leaderboard.');
+    const cp=practiceSlots[+hardcore];
+    if(cp&&map.flags[cp.flag])action('Resume practice · Flag '+(cp.flag+1)+(cp.half?' · Half HP':''),()=>practiceAt(cp),true);
+    const phase=add('div','');phase.className='duelGrid phase';
+    let half=world.practiceHalf;
+    const choose=value=>{
+      half=value;
+      [...phase.children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===+half)));
+    };
+    for(const [i,label] of ['Full fight','Start at half HP'].entries()){
+      action(label,()=>choose(!!i));phase.append(card.lastElementChild);
+    }
+    choose(half);
+    const group=add('div','');group.className='duelGrid';
+    for(const gate of map.gates){
+      action('Practice '+gate.name+' · '+fights.roster[gate.rank].title,
+        ()=>practiceAt({flag:gate.checkpoint,half,kills:0,deaths:0,total:0}));
+      group.append(card.lastElementChild);
+    }
+    if(world.developer)action('Leave practice',()=>{savePractice();start();});
+    action('Back',()=>dialog('pause'));
   }else if(type==='pause'){
     add('h2','Paused');
-    add('p',world.guard?'Parry peach pits to beat the boss. Leave room to swing or you’ll get bounced away.':map.zones[world.zone].hint);
-    add('p','Land on top for height. Steer with A / D from the start of a bounce. Tap the opposite direction to brake or hold it to turn back. K or Shift dashes out.');
+    const arena=world.guard?.gate??world.squads.find(e=>e.hp&&e.checkpoint===world.flag&&world.p.x<e.gate.x)?.gate;
+    add('p',arena?fights.roster[arena.rank].tip:map.zones[world.zone].hint);
+    add('p',arena?'A gold chevron warns of a shot from behind. An air parry restores your spent dash.':
+      'Steer a bounce with A / D. Dash out with K or Shift. Parry a pit in midair to refresh a spent dash.');
     action('Resume',closeMenu,true);action(hardcore?'Last flag (R) · Practice':'Last flag (R)',retry);
     action('City map',()=>dialog('select'));
+    if(Review.available()&&!world.flying)action('Review last KO (V)',Review.show);
+    if(unlocked)action('Practice flags',()=>dialog('practice'));
   }else{
     add('h2','Run complete!');
     add('p','Time '+fmt(world.total)+'   •   Deaths '+world.deaths+'   •   KOs '+world.kills);
@@ -327,11 +436,21 @@ $('music').onclick=()=>toggleMusic();
 $('scene').addEventListener('pointerdown',unlockAudio);
 $('sound').onclick=()=>mute();$('full').onclick=full;$('pause').onclick=toggleMenu;
 document.addEventListener('click',ev=>ev.target.closest('button')?.blur());
-const controls=['KeyL','KeyO','KeyS','ArrowDown','Tab','ArrowLeft','ArrowRight','KeyA','KeyD','Space','ArrowUp','KeyW','KeyJ','KeyK','ShiftLeft','ShiftRight','KeyR','Escape','KeyF','KeyM','KeyN','Enter','KeyP'];
+const controls=['KeyB','KeyG','KeyV','KeyL','KeyO','KeyS','ArrowDown','Tab','ArrowLeft','ArrowRight','KeyA','KeyD','Space','ArrowUp','KeyW','KeyJ','KeyK','ShiftLeft','ShiftRight','KeyR','Escape','KeyF','KeyM','KeyN','Enter','KeyP'];
 function key(code){
   unlockAudio();
   if(won>0&&!['KeyM','KeyN','KeyF'].includes(code)){
     if(['Escape','Enter'].includes(code))endFeast();
+    return;
+  }
+  if(mode==='entrance')return Entrance.key(code);
+  if(code==='KeyB')return Entrance.open();
+  if(mode==='review')return Review.key(code);
+  if(code==='KeyV')return Review.show();
+  if(code==='KeyG'&&(!mode||mode==='select')){
+    Ghost.toggle();
+    if(mode==='select')dialog('select');
+    else message(Ghost.title(world),1.5);
     return;
   }
   if(code==='KeyL')return $('rank').click();
@@ -360,7 +479,8 @@ window.addEventListener('keydown',e=>{
     }
     return;
   }
-  if(e.ctrlKey||e.metaKey||e.altKey||!controls.includes(e.code))return;
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  if(!controls.includes(e.code)&&!(mode==='entrance'&&/^Digit[1-5]$/.test(e.code)))return;
   if((e.code==='Enter'||e.code==='Space')&&document.activeElement.tagName==='BUTTON')return;
   e.preventDefault();if(!e.repeat)key(e.code);
 });
@@ -373,6 +493,8 @@ for(const btn of document.querySelectorAll('[data-key]')){
   btn.onlostpointercapture=()=>down.delete(btn.dataset.key);
 }
 function tick(){
+  if(mode==='entrance')return Entrance.step();
+  if(mode==='review')return Review.step();
   if(mode)return;
   clock+=stepTime;
   if(won>0){
@@ -390,19 +512,25 @@ function tick(){
     k.boost=has(down,'ShiftLeft','ShiftRight','KeyK');
   }
   press.clear();
+  Ghost.record(world);
+  const wasDead=world.dead>0;
   world.tick(k);
   if(!snapCamera){
-    const left=clamp(world.p.x-(world.flying?320:216),0,world.map.width-640);
+    const arena=!world.flying&&world.guard;
+    const left=arena?arena.f.x-36:clamp(world.p.x-(world.flying?320:216),0,world.map.width-640);
     const climbing=world.map.towers.some(t=>world.p.x>=t.x-42&&world.p.x<t.x+178&&world.p.y>t.top-15);
     const lifting=world.p.spring||currentRunway();
     const riseView=world.anchor-(lifting?261:climbing?246:227)+clamp((world.p.y-world.anchor)*(world.p.spring?.58:.34),-125,38);
     // Track long drops past the last takeoff point so lower roofs stay visible.
-    const top=world.flying?world.p.y-190:Math.max(riseView,world.p.y-227);
+    const top=arena?Math.min(arena.f.y-277,world.p.y-78):world.flying?world.p.y-190:Math.max(riseView,world.p.y-227);
     cameraX+=(left-cameraX)*.103;
     cameraY+=(top-cameraY)*(world.flying?.16:.077);
-    if(!world.flying)cameraY=clamp(cameraY,world.p.y-268,world.bottom-360);
+    if(!world.flying&&!arena)cameraY=clamp(cameraY,world.p.y-268,world.bottom-360);
   }
-  if((world.p.dash>0||world.p.spring)&&trails.length<6)trails.push({...world.p,life:.09});
+  soundLaunch();
+  if(!wasDead)Review.record(world,cameraX,cameraY,clock,k);
+  Entrance.check();
+  if(!world.dead&&(world.p.dash>0||world.p.spring)&&trails.length<6)trails.push({...world.p,life:.09});
   for(const a of trails)a.life-=stepTime;
   trails=trails.filter(a=>a.life>0);
   for(const a of particles){a.x+=a.vx*stepTime;a.y+=a.vy*stepTime;a.vy+=438*stepTime;a.life-=stepTime;}
@@ -417,6 +545,20 @@ function currentRunway(){
   const p=world.p;
   return world.map.springs.find(a=>p.x>=a.f.x-48&&p.x<=a.f.x+a.f.w+8&&p.y<a.f.y+60&&Math.abs(world.anchor-a.f.y)<90);
 }
+let launchBeat='';
+function soundLaunch(){
+  const pad=world.map.springs[world.p.floor?.launch];
+  let beat='';
+  if(pad&&!world.dead&&!world.flying){
+    const state=launchCue(world.p,world.foes[pad.peach],pad);
+    beat=state.ready?'jump':state.soon?'soon':'';
+  }
+  if(beat!==launchBeat){
+    if(beat==='soon')beep(465,558,.086,'triangle',.098);
+    if(beat==='jump')beep(932,1175,.11,'sine',.08);
+    launchBeat=beat;
+  }
+}
 function coaching(){
   const el=$('coach'),pad=currentRunway(),p=world.p;
   if(world.flying){
@@ -425,28 +567,55 @@ function coaching(){
     if(el.textContent!==line)el.textContent=line;
     return;
   }
+  if(world.guard&&!world.dead){
+    const cue=fights.cue(world.guard);
+    el.hidden=!cue;el.classList.toggle('ready',!!cue);
+    el.textContent=cue;
+    return;
+  }
   const gate=world.locals.find(e=>e.lockX&&e.hp&&p.x>e.f.x-42&&p.x<e.lockX);
   const relay=world.locals.find(e=>e.relay&&e.hp&&p.spring&&e.x>p.x-15&&e.x<p.x+410);
   if(!world.dead&&(gate||relay)){
     el.hidden=false;el.classList.toggle('ready',!!gate);
-    el.textContent=gate?'Face right and press J to parry the pit and open the gate.':
+    el.textContent=gate?'Face right · J to return a pit at chest height · '+gate.hp+' more to open':
       'A / D to steer · K to dash · Bounce off the right side of the moving peach.';
     return;
   }
   el.hidden=!pad||!!p.spring||!!world.dead||!!world.finished;
   if(el.hidden)return;
   const peach=world.foes[pad.peach];
-  const {onMark,ready}=launchCue(p,peach,pad);
+  const {onMark,ready,soon}=launchCue(p,peach,pad);
   const cue=!peach.hp?'Peach respawning…':
     ready?'JUMP NOW! Hold jump without moving.':
+    soon?'Get ready…':
     onMark?'Stay here. Jump straight up when the arrows turn gold.':
     p.x<peach.x?'Hold jump and move right to clear the peach.':
     !p.floor&&p.x>=pad.start-8?'Land on the upper right of the peach to fly right.':
+    pad.id===0?'Stop on the white notch. Release all keys.':
     'Stop on the cyan arrows. Release all keys.';
   if(el.textContent!==cue)el.textContent=cue;
   el.classList.toggle('ready',ready);
 }
+function paint(g,left,top,time,jolt=0,echoes=[],sparks=[]){
+  skyline(g.map,left,top,time);
+  c.save();c.translate(-left+Math.round((Math.random()-.5)*jolt),-top+Math.round((Math.random()-.5)*jolt));
+  scenery(g,time,left,top);
+  if(g===world)Ghost.draw(g,left);
+  arenaFx(g,time);
+  for(const e of g.helpers)if(e.sprout>0)sproutingPeach(e,time);
+  for(const e of g.locals)if(e.hp>0&&e.x>left-50&&e.x<left+690){aimLine(e);peach(e,time);}
+  if(g.guard?.caught)counterCue(g.guard);
+  for(const w of g.waves)waveArt(w,time);
+  for(const b of g.bullets)projectile(b,time);
+  for(const a of echoes)knight(a,time,a.life*3.5);
+  if(g.dead)looseHelmet(g);else knight(g.p,time);
+  rearWarning(g);
+  for(const a of sparks)R(a.x,a.y,a.size,a.size,a.color);
+  c.restore();
+}
 function draw(){
+  if(mode==='entrance')return Entrance.render();
+  if(mode==='review')return;
   if(won>0){Feast.draw(Feast.duration-won,world.map);return;}
   const p=world.p;
   if(snapCamera){
@@ -454,21 +623,17 @@ function draw(){
     cameraY=world.anchor-(currentRunway()?261:231);snapCamera=false;
   }
   const left=Math.round(cameraX),top=Math.round(cameraY);
-  skyline(world.map,left,top,clock);
-  c.save();c.translate(-left+Math.round((Math.random()-.5)*shake),-top+Math.round((Math.random()-.5)*shake));
-  scenery(world,clock,left,top);
-  const visible=world.locals.filter(e=>e.hp>0&&e.x>left-50&&e.x<left+690);
-  for(const e of visible){aimLine(e);peach(e,clock);}
-  for(const b of world.bullets)projectile(b,clock);
-  for(const a of trails)knight(a,clock,a.life*3.5);
-  if(!world.dead)knight(p,clock);
+  paint(world,left,top,clock,shake,trails,particles);
   coaching();
-  for(const a of particles)R(a.x,a.y,a.size,a.size,a.color);
-  c.restore();
   $('time').textContent=fmt(world.total);$('count').textContent=world.deaths;
   $('title').textContent=world.map.zones[world.zone].name;
   $('progress').style.width=percent();$('distance').textContent=percent();
-  $('flagCount').textContent=world.assisted?'PRACTICE':hardcore?'1 LIFE':(world.flag+1)+' / '+world.map.flags.length;
+  if($('path').dataset.flag!==String(world.flag)){
+    $('path').dataset.flag=String(world.flag);
+    for(const [i,mark] of [...$('path').querySelectorAll('i')].entries())mark.classList.toggle('lit',i<world.flag);
+  }
+  $('flagCount').textContent=world.assisted?'PRACTICE '+(world.flag+1):hardcore?'1 LIFE':(world.flag+1)+' / '+world.map.flags.length;
+  $('hearts').classList.toggle('practice',world.assisted);
   $('hearts').classList.toggle('lost',!!world.dead);
   $('player').hidden=world.flying||world.t>1.4||!!world.dead||!!world.finished;
   if(!$('player').hidden)tag($('player'),p.x-left+2,p.y-top-48+Math.sin(clock*4)*1.6);
@@ -476,7 +641,9 @@ function draw(){
   const guard=!world.flying&&world.guard;
   $('boss').hidden=!guard;
   if(guard){
-    $('bossName').textContent=guard.gate.name;
+    $('bossName').textContent=guard.gate.name+' · '+fights.roster[guard.gate.rank].title;
+    $('bossHP').textContent=guard.hp+' / '+guard.max;
+    $('boss').classList.toggle('second',guard.hp<=guard.max/2);
     const bar=$('boss').querySelector('progress');bar.max=guard.max;bar.value=guard.hp;
   }
   $('toast').style.top=guard?'13cqw':'9cqw';
@@ -486,17 +653,19 @@ function animate(now){
   acc+=Math.min(.08,(now-prev)/1000);prev=now;
   while(acc>=stepTime){tick();acc-=stepTime;}
   syncMusic();
-  if(!mode)draw();
+  if(!mode||mode==='entrance')draw();
   requestAnimationFrame(animate);
 }
 c=$('logo').getContext('2d');
 drawHelmet(18,16);
 c=ctx;
 
-PeachMusic.preload();
+Entrance.init();Review.init();PeachMusic.preload();
 mute(false);start();toggleMusic(false);
-for(const zone of world.map.zones.slice(1)){
+for(const [i,flag] of world.map.flags.slice(1).entries()){
   const mark=document.createElement('i');
-  mark.style.left=zone.x/world.map.width*100+'%';$('path').append(mark);
+  mark.classList.toggle('arena',flag.arena);
+  mark.classList.toggle('lit',i<world.flag);
+  mark.style.left=percent(flag.x);$('path').append(mark);
 }
 requestAnimationFrame(animate);

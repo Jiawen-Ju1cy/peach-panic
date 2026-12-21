@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict');
-const {Game,SPRING,stepTime}=require('./engine');
+const {Game,SPRING,stepTime}=require('./recorded');
 const routes=require('./continuous.json');
 function play(game,sequence){
   for(const run of sequence.split(' ')){
@@ -75,10 +75,10 @@ for(const side of [-1,1])for(const dash of [true,false]){
   assert.equal(hits,1);assert.equal(shots,1);
   assert.ok(g.p.x<20&&!g.dead);
 }
-// The peach can reach a stationary knight on the last supported pixel.
+// Facing the peach leaves the front exposed, even at the last supported pixel.
 {
   const g=new Game(),e=g.foes[0];
-  g.moving=true;g.p.x=e.f.x+e.f.w+5;e.x=g.p.x-42;
+  g.moving=true;g.p.face=-1;g.p.x=e.f.x+e.f.w+5;e.x=g.p.x-42;
   for(let i=0;i<34;i++)g.tick();
   assert.ok(g.p.x>e.f.x+e.f.w+60&&g.p.spring);
 }
@@ -88,7 +88,7 @@ for(const eType of ['pad','C','F','M','T','boss','relay']){
   const g=new Game(),e=g.foes.find(o=>eType==='pad'?o.pad:eType==='boss'?o.boss:
     eType==='relay'?o.relay:o.key===eType&&!o.pad&&!o.relay&&!o.lockX);
   g.locals=[e];
-  for(let i=0;i<780;i++){
+  for(let i=0;i<(e.boss?1260:780);i++){
     g.p.x=e.x+e.w+7;g.p.y=e.y;
     if(i===50&&!e.boss)g.hit(e);
     g.enemies(stepTime);
@@ -180,13 +180,20 @@ for(const side of [-1,1]){
   for(let i=0;i<12;i++)vertical.tick();
   assert.equal(Math.abs(vertical.p.vx),0);
 }
-// Check the opening hint exactly as written, including releasing jump to wait.
-{
-  const g=new Game(),a=g.map.springs[0];
+// Wait for the actual cue and a short reaction interval, not the old
+// pre-knockback timing. The first landing now nudges the peach away.
+function prepareFirstJump(g){
+  const a=g.map.springs[0];
   for(let i=0;i<216;i++)g.tick({jump:i===0,hold:true,x:1});
   assert.ok(g.p.x>=a.start&&g.p.x<=a.end&&g.p.floor===a.f);
-  for(let i=0;i<80;i++)g.tick();
-  assert.ok(g.p.x-g.foes[0].x<=61);
+  for(let i=0;i<150&&g.p.x-g.foes[0].x>61;i++)g.tick();
+  assert.ok(g.p.luring&&g.p.x-g.foes[0].x<=61);
+  for(let i=0;i<18;i++)g.tick();
+  assert.ok(!g.dead&&g.p.luring);
+}
+{
+  const g=new Game(),a=g.map.springs[0];
+  prepareFirstJump(g);
   let high=0;
   for(let i=0;i<230;i++){g.tick({jump:i===0,hold:true});high=Math.max(high,a.f.y-g.p.y);}
   assert.equal(g.p.floor,a.dest);assert.ok(high>190);
@@ -196,8 +203,7 @@ for(const side of [-1,1]){
 for(const direction of [-1,0,1])for(const delay of [18,80]){
   let dashes=0;
   const g=new Game(name=>{if(name==='dash')dashes++;}),p=g.p;
-  for(let i=0;i<216;i++)g.tick({jump:i===0,hold:true,x:1});
-  for(let i=0;i<80;i++)g.tick();
+  prepareFirstJump(g);
   for(let i=0;i<110&&!p.spring;i++)g.tick({jump:i===0,hold:true});
   assert.ok(p.spring&&p.vx>0);
   for(let i=0;i<delay;i++)g.tick();
@@ -217,8 +223,7 @@ for(const direction of [-1,0,1])for(const delay of [18,80]){
 // high platform by a few pixels, horizontally and vertically.
 for(const delay of [37,38]){
   const g=new Game(),p=g.p,dest=g.map.springs[0].dest;
-  for(let i=0;i<216;i++)g.tick({jump:i===0,hold:true,x:1});
-  for(let i=0;i<80;i++)g.tick();
+  prepareFirstJump(g);
   for(let i=0;i<110&&!p.spring;i++)g.tick({jump:i===0,hold:true});
   for(let i=0;i<delay;i++)g.tick();
   for(let i=0;i<100&&!p.floor;i++)g.tick({x:1,dash:i===0});

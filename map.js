@@ -14,7 +14,7 @@ const districts=[
     'S G F S L X R ^ S H G M','L S F G S P R C L R M S']],
   ['Crossroads','Face the red gate and parry with J. On the double ascent, land first and lure the next peach.',[
     'M T G ! S F X R B S H','T B S G + S L M P R X']],
-  ['Summit','Chain two bounces in midair. The last boss speeds up at half health. Parry the spread.',[
+  ['Summit','Chain two bounces in midair. The Sun King flies at half health. Return pits with J to bring him down.',[
     'T M S G X S * R F B B S','B S X R ^ G T S ! L R F']]
 ];
 const profiles=[

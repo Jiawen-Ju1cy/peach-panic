@@ -116,7 +116,12 @@ function rooftop(f,level,top){
   if(fragile){
     R(x+1,y+4,w-2,6,ink);
     for(let j=5;j<w-4;j+=12)for(let k=0;k<5;k++)R(x+j-k,y+5+k,5,1,lip);
-    if(crack)for(let j=10;j<w;j+=18)line(x+j,y,x+j-3,y+7,ink,2);
+    if(crack){
+      for(let j=10;j<w;j+=18)line(x+j,y,x+j-3,y+7,ink,2);
+      const half=(w-2)*clamp((crack-1.65)/.5,0,1)/2;
+      R(x+1,y+1,w-2,2,'#773b52');
+      R(x+w/2-half,y+1,half*2,2,half<w*.17?'#ff5654':ivory);
+    }
   }else if(lift){
     for(const i of [6,w-13])R(x+i,y+6,7,2,lip);
   }

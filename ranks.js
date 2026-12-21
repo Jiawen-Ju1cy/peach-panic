@@ -11,7 +11,9 @@ const Ranks=(()=>{
     const saved=JSON.parse(localStorage.getItem(key));
     if(saved&&Array.isArray(saved.local)&&Array.isArray(saved.queue)&&alias.test(saved.name))data=saved;
   }catch{}
-  let remote=null,busy,db='',inMemory=false,refresh;
+  let remote=null,busy,db='',inMemory=false,refresh,failure='';
+  const keyOK=s=>typeof s==='string'&&/^[0-9a-f]{20}$/.test(s);
+  const reason=e=>e?.status===401||e?.status===403?'Access denied':e?.status?'HTTP '+e.status:e?.name==='TimeoutError'?'Timed out':'Network error';
   function persist(){
     try{localStorage.setItem(key,JSON.stringify(data));inMemory=false;}catch{inMemory=true;}
   }
@@ -22,8 +24,8 @@ const Ranks=(()=>{
       &&r.ticks<=10368000&&Number.isInteger(r.deaths)&&r.deaths>=0&&r.deaths<=99999&&(!r.hard||!r.deaths);
   }
   async function request(url,options={}){
-    const res=await fetch(url,{...options,credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(9000)});
-    if(!res.ok)throw Error('Board offline');
+    const res=await fetch(url,{...options,credentials:'omit',cache:'no-store',signal:globalThis.AbortSignal?.timeout?.(9000)});
+    if(!res.ok)throw Object.assign(Error('Board offline'),{status:res.status});
     return res.json();
   }
   async function config(){
@@ -32,25 +34,41 @@ const Ranks=(()=>{
     if(!/^https:\/\/[a-z0-9-]+(?:\.firebaseio\.com|\.[a-z0-9-]+\.firebasedatabase\.app)$/.test(settings.url))throw Error('No board');
     return db=settings.url+'/v1';
   }
+  async function put(base,row){
+    const {key,...body}=row,url=base+'/'+key+'.json';
+    try{
+      await request(url,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    }catch(e){
+      // When a previous PUT succeeded but lost its acknowledgement,
+      // the database rejects a duplicate. Verify the stored row before retrying.
+      const prior=await request(url);
+      if(!prior||!Object.keys(body).every(k=>body[k]===prior[k]))throw e;
+    }
+  }
   function sync(){
     if(!hosted||!data.share||!data.queue.length)return Promise.resolve();
     if(busy)return busy;
     busy=(async()=>{
       try{
-        const base=await config();
-        while(data.queue.length&&data.share){
-          const row=data.queue[0],{key,...body}=row;
-          const url=base+'/'+key+'.json';
-          try{await request(url,{method:'PUT',body:JSON.stringify(body)});}
-          catch(e){
-            // An earlier acknowledgement can be lost even though the write succeeded.
-            const prior=await request(url);
-            if(!prior||!Object.keys(body).every(k=>body[k]===prior[k]))throw e;
+        failure='';
+        const base=await config(),failed=new Set();
+        while(data.share){
+          const row=data.queue.find(r=>!failed.has(r));
+          if(!row)break;
+          if(!keyOK(row?.key)||!valid(row)){
+            data.queue=data.queue.filter(r=>r!==row);persist();continue;
           }
-          if(data.queue[0]===row)data.queue.shift();
+          try{await put(base,row);}
+          catch(e){
+            failure=reason(e);
+            if(![400,401,403].includes(e?.status))break;
+            // A rejected row must not permanently block a later finish.
+            failed.add(row);continue;
+          }
+          data.queue=data.queue.filter(r=>r.key!==row.key);
           persist();
         }
-      }catch{}finally{busy=null;refresh?.();}
+      }catch(e){failure=reason(e);}finally{busy=null;refresh?.();}
     })();
     return busy;
   }
@@ -67,14 +85,17 @@ const Ranks=(()=>{
     if(hosted&&data.share&&valid(row))data.queue.push(row);
     persist();sync();
   }
+  function best(hard,stage){
+    return data.local.find(row=>row.player===data.player&&row.hard===+hard&&row.stage===stage)?.ticks??null;
+  }
   function flag(game){record(game,game.splits.length,game.lastSegment);}
   function finish(game){
     flag(game);
     if(game.splits.length===11&&game.splits.every((v,i,a)=>v===null||Number.isInteger(v)&&v>(a[i-1]||0)))
       record(game,0,Math.round(game.total*120));
   }
-  function show(card,hard,back){
-    let segment=false,all=false,fresh=false,global=hosted;
+  function show(card,hard,back,practice=false){
+    let segment=false,all=false,fresh=false,global=hosted,readError='',loading=false,verified=new Set();
     card.className='board';
     const newEl=(parent,type,str,cls)=>{
       const e=document.createElement(type);e.textContent=str;e.className=cls||'';parent.append(e);return e;
@@ -102,15 +123,29 @@ const Ranks=(()=>{
     };
     tag.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();saveName();}};
     btn(foot,'Save name',saveName);
-    const share=btn(foot,'',()=>{data.share=!data.share;if(!data.share)data.queue=[];persist();render();});
+    const share=btn(foot,'',()=>{data.share=!data.share;if(!data.share){data.queue=[];failure='';}persist();render();});
     share.hidden=!hosted;
     const retry=btn(foot,'Refresh',()=>load());retry.hidden=!hosted;
+    // Explicitly opt in to publishing older results from this identity.
+    const eligible=()=>data.local.filter(r=>valid(r)&&keyOK(r.key)&&r.player===data.player&&r.hard===+hard);
+    const missing=()=>eligible().filter(r=>!verified.has(r.key));
+    const upload=btn(foot,'Upload',()=>{
+      if(loading||!data.share)return;
+      for(const r of missing())if(!data.queue.some(q=>q.key===r.key))data.queue.push(r);
+      persist();global=true;load();
+    });
+    upload.hidden=!hosted;
     const status=newEl(card,'p','','status');status.role='status';
     function render(){
       if(!scroll.isConnected)return;
       const online=global&&remote!==null;
       diff.textContent=hard?'Hardcore':'Normal';where.textContent=global?'World':'Device';
       share.textContent=data.share?'Sharing on':'Sharing off';
+      const saved=eligible(),unsent=missing();
+      upload.disabled=loading||!data.share||!unsent.length;
+      upload.textContent=unsent.length?'Upload ('+unsent.length+')':'Upload';
+      upload.title='Upload saved '+diff.textContent+' times for '+data.name;
+      retry.disabled=loading;
       for(const [button,on] of [[fastest,!all&&!segment],[splits,segment],[clears,all]])button.classList.toggle('active',on);
       scroll.replaceChildren();
       const rows=(online?remote:data.local).filter(r=>r.hard===+hard).sort((a,b)=>a.ticks-b.ticks);
@@ -135,23 +170,37 @@ const Ranks=(()=>{
           seen.add(run.player);
           row([++rank,run.name,time(run.ticks),run.deaths],rank===1?'first':run.player===data.player?'mine':'');
         }
-        if(rank===0)newEl(scroll,'p','No clears yet. Reach EXIT to claim the first spot.');
+        if(rank===0)newEl(scroll,'p',global&&!online&&!fresh?'Connecting to the world board…':
+          rows.some(r=>r.stage)?'No full clears yet. See Best splits for checkpoint times.':
+          'No clears yet. Reach the next flag for a split or EXIT for a full time.');
       }
-      status.textContent=(inMemory?'Session only · ':'')+(global?(online?'World':'Device · '+(fresh?'World offline':'Connecting…')):'Device')+
-        (data.queue.length?' · '+data.queue.length+' pending':'')+
-        (hosted&&data.share?' · Public nickname, times and deaths.':' · Saved on this device.')+(segment?' Splits restart at respawn.':'');
+      const state=!hosted?'Device only':loading?'Syncing…':readError?'World offline · '+readError+' · Showing device times':
+        (global?'World connected':'Device')+(failure&&data.queue.length?' · Upload failed · '+failure:'');
+      const detail=practice?'Practice is unranked. Leave practice for new scores.':
+        !hosted?'Play on the official site for world rankings.':
+        !data.share?'Sharing off. Times stay on this device.':
+        data.queue.length?data.queue.length+' pending · Refresh to retry.':
+        unsent.length?'Upload saved times for '+data.name+'.':
+        saved.length&&fresh&&!readError?'Synced · '+saved.length+' scores confirmed for '+data.name+'.':
+        'Auto-upload on · Best splits at flags, full time at EXIT.';
+      status.textContent=(inMemory?'Session only · ':'')+state+' · '+detail;
     }
     async function load(){
-      retry.disabled=true;
+      if(loading)return;
+      loading=true;render();
       try{
         await sync();
-        const obj=await request((await config())+'.json');
-        remote=Object.values(obj||{}).filter(valid);
-      }catch{remote=null;}
-      fresh=true;retry.disabled=false;render();
+        const obj=await request((await config())+'.json')||{};
+        // The reserved diagnostic identity can never occupy a player's rank.
+        remote=Object.values(obj).filter(r=>valid(r)&&r.player!=='00000000000000000000');
+        verified=new Set(data.local.filter(r=>valid(r)&&keyOK(r.key)&&
+          ['name','player','stage','ticks','hard','deaths'].every(k=>obj[r.key]?.[k]===r[k])).map(r=>r.key));
+        readError='';
+      }catch(e){remote=null;readError=reason(e);}
+      fresh=true;loading=false;render();
     }
     refresh=render;render();if(hosted)load();
   }
   if(hosted){persist();window.addEventListener('online',sync);sync();}
-  return {show,flag,finish,notice:()=>hosted&&data.share?'Public scores as '+data.name+'  ·  L to set name or opt out':''};
+  return {show,flag,finish,best,notice:()=>hosted&&data.share?'Public scores as '+data.name+'  ·  L to set name or opt out':''};
 })();

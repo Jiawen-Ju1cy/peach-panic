@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="A one-hit precision platformer. Bounce off peaches, parry pits and chain midair dashes across seven districts.">
 <title>Peach Panic!</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=feral1">
 </head>
 <body>
 <main>
@@ -29,8 +29,30 @@
   <div id="player">P1</div>
   <div id="coach" hidden></div>
   <div id="toast" role="status" hidden></div>
-  <div id="boss" hidden><span id="bossName"></span> <progress max="9" value="9"></progress></div>
+  <div id="boss" hidden><span id="bossName"></span> <span class="meter"><progress max="9" value="9"></progress></span><b id="bossHP"></b></div>
   <button id="skip" hidden>Skip · Esc</button>
+  <div id="review" hidden>
+    <div class="reviewTop"><strong>LAST KO</strong><span id="reviewTitle"></span><small>½ SPEED</small>
+      <span id="reviewKeys"><b>A</b><b>D</b><b>Jump</b><b>Slash</b><b>Dash</b></span>
+      <button id="reviewExit">Back · V</button>
+    </div>
+    <div class="reviewBottom">
+      <button id="reviewPlay">Pause</button><span id="reviewTime"></span>
+      <input type="range" id="scrub" aria-label="Replay position" min="0" step="1">
+      <span id="reviewHelp"></span>
+    </div>
+  </div>
+  <section id="entrance" hidden aria-label="Boss guide">
+    <canvas id="bossFilm" width="1280" height="720" role="img"></canvas>
+    <div id="guideMoves" aria-label="Replay a move"></div>
+    <div class="guideBar">
+      <div id="guidePages"></div>
+      <span id="guideHint">B · Boss guides</span>
+      <span id="replayHint">Click a move or press 1–4</span>
+      <button id="demoPlay">Pause demo</button>
+      <button id="demoExit">Fight · Enter</button>
+    </div>
+  </section>
   <div id="modal" hidden><div id="card"></div></div>
 </section>
 <footer>
@@ -39,19 +61,25 @@
   <span><kbd>J</kbd>Slash / Parry</span>
   <span><kbd>K</kbd>Dash</span>
   <span><kbd>R</kbd>Last flag</span>
+  <span><kbd>B</kbd>Boss guide</span>
   <span><kbd>Tab</kbd>Map</span>
   <span><kbd>Esc</kbd>Pause</span>
 </footer>
 <div id="touch"><div><button data-key="KeyA">◀</button><button data-key="KeyD">▶</button></div><div><button data-key="KeyJ">Slash</button><button data-key="KeyK">Dash</button><button data-key="Space">Jump</button></div></div>
 </main>
-<script src="map.js"></script>
-<script src="engine.js"></script>
-<script src="city.js"></script>
-<script src="skyline.js"></script>
-<script src="art.js"></script>
-<script src="music.js"></script>
-<script src="feast.js"></script>
-<script src="ranks.js"></script>
-<script src="play.js"></script>
+<script src="map.js?v=feral1"></script>
+<script src="duels.js?v=feral1"></script>
+<script src="engine.js?v=feral1"></script>
+<script src="city.js?v=feral1"></script>
+<script src="skyline.js?v=feral1"></script>
+<script src="art.js?v=feral1"></script>
+<script src="regalia.js?v=feral1"></script>
+<script src="music.js?v=feral1"></script>
+<script src="feast.js?v=feral1"></script>
+<script src="ranks.js?v=feral1"></script>
+<script src="ghost.js?v=feral1"></script>
+<script src="review.js?v=feral1"></script>
+<script src="entrance.js?v=feral1"></script>
+<script src="play.js?v=feral1"></script>
 </body>
 </html>

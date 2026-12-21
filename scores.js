@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict');
 const vm=require('node:vm'),fs=require('node:fs');
-const {Game}=require('./engine');
+const {Game}=require('./recorded');
 const routes=require('./continuous.json');
 const code=fs.readFileSync(require.resolve('./ranks'),'utf8');
 const stored=new Map(),server=new Map(),events={};

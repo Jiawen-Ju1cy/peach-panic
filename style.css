@@ -29,8 +29,17 @@ svg{width:1.63cqw;height:1.63cqw;fill:currentColor}
 #player{font:bold 1.5cqw/1 Consolas,monospace;color:#ffe354;filter:drop-shadow(0 .15cqw #19162d);text-shadow:-1px -1px #19162d,1px 1px #19162d,1px -1px #19162d,-1px 1px #19162d}
 #player:after{content:"";position:absolute;left:50%;top:100%;transform:translateX(-50%);border:.6cqw solid transparent;border-top:.78cqw solid currentColor}
 #toast,#boss{left:50%;top:7.5cqw;background:#1d172bed;padding:.63cqw 1.37cqw;border-radius:.45cqw;font-size:1.4cqw;color:var(--gold)}
-#boss{top:5.08cqw}progress{width:16cqw;height:1.05cqw;accent-color:#ff5252}
-footer{height:6.15cqw;justify-content:center;gap:2.6cqw;padding-top:.66cqw}
+#boss{display:flex;align-items:center;gap:1cqw;font-size:1.3cqw}
+#bossHP{font:700 1.3cqw Consolas,monospace;color:var(--cream)}
+#boss .meter{position:relative;width:17cqw;height:.95cqw;background:#513650}
+.meter:after{content:'';position:absolute;left:50%;top:-.16cqw;width:.22cqw;height:1.27cqw;background:var(--ink)}
+progress{display:block;width:100%;height:100%;appearance:none;border:0;background:transparent;accent-color:var(--gold)}
+progress::-webkit-progress-bar{background:transparent}
+progress::-webkit-progress-value{background:var(--gold)}
+#boss.second progress::-webkit-progress-value{background:#ff617b}
+progress::-moz-progress-bar{background:var(--gold)}
+#boss.second progress::-moz-progress-bar{background:#ff617b}
+footer{height:6.15cqw;justify-content:center;gap:1.98cqw;padding-top:.66cqw}
 footer span{color:#d0ccde;font-weight:600;font-size:1.23cqw;gap:.38cqw}
 kbd{display:inline-block;min-width:2.25cqw;text-align:center;border:.12cqw solid #57546a;border-radius:.39cqw;background:#2a283d;box-shadow:0 .17cqw #56516a;font:bold 1.25cqw/1.95cqw Consolas,monospace;color:var(--cream);padding:0 .45cqw}
 kbd:last-of-type{margin-right:.3cqw}
@@ -38,6 +47,10 @@ kbd:last-of-type{margin-right:.3cqw}
 #card{width:47cqw;text-align:center;background:#201e33;border:.25cqw solid #776588;border-radius:1cqw;box-shadow:0 .48cqw #0f0d20;padding:2.1cqw}
 h2{font-size:2.65cqw;color:var(--gold);margin:0 0 1.25cqw}
 #card p{font-size:1.4cqw;line-height:1.75;margin:.92cqw 0 1.65cqw;color:#e5deec}
+.duelGrid{display:grid;grid-template-columns:1fr 1fr;column-gap:.9cqw}
+#card .duelGrid button{font-size:1.22cqw;padding:0}
+#card .phase button{height:3cqw;border-radius:2cqw}
+#card .phase button[aria-pressed=true]{color:#76ffda;background:#183942;border-color:#43bda3}
 #card button{width:100%;height:3.9cqw;margin:.64cqw 0}
 #card .main{background:var(--gold);color:var(--ink);border-color:#ffdf84;box-shadow:0 .25cqw #c96e3e}
 #card .main:hover{background:#ffea91}
@@ -58,14 +71,16 @@ h2{font-size:2.65cqw;color:var(--gold);margin:0 0 1.25cqw}
 #progress:after{z-index:1;box-shadow:0 0 0 .16cqw #231a2a}
 #path i{background:#c8bbd7;width:.48cqw;height:.82cqw;transform:translateY(-50%)}
 #distance{min-width:4.3cqw;text-align:right}
+#path i.arena{height:1.2cqw;background:#ff8190}
+#path i.lit{background:#90fadd}
 #boss{top:9cqw}#toast{top:9cqw}
 #card.atlas{width:70cqw;padding:2cqw 2.6cqw}
 #card.atlas h2{text-align:left;font-size:2.1cqw}
 #card.atlas p{margin:.8cqw 0 1cqw;font-size:1.32cqw;text-align:left}
 #card.atlas canvas{width:100%;display:block;background:#151426;border-radius:.55cqw}
-#card.atlas button{display:inline-flex;width:48.5%;font-size:1.32cqw;margin:.6cqw .55cqw 0}
-#card.atlas button:first-of-type{margin-left:0}
-#card.atlas button:last-of-type{margin-right:0}
+#card.atlas .mapActions{display:grid;grid-template-columns:1fr 1fr 1.55fr 1fr;gap:.7cqw}
+#card.atlas button{font-size:1.28cqw;margin:.6cqw 0 0}
+#card.atlas button:nth-child(3){color:#88ffe3}
 #card.atlas strong{color:var(--gold)}
 
 #coach{position:absolute;bottom:2.3cqw;left:50%;transform:translateX(-50%);pointer-events:none;white-space:nowrap;background:#161529f2;color:#99ffec;font-size:1.4cqw;line-height:1.5;font-weight:750;border-radius:.52cqw;padding:.58cqw 1.3cqw;border:.12cqw solid #64e7cd88;box-shadow:0 .24cqw #121125ac}
@@ -96,12 +111,38 @@ h2{font-size:2.65cqw;color:var(--gold);margin:0 0 1.25cqw}
 
 #hearts.normal span{display:none}
 #hearts.normal #flagCount{color:#86ffdc}
-#hearts.normal #flagCount:before{content:'FLAG ';font-size:1.14cqw}
+#hearts.normal:not(.practice) #flagCount:before{content:'FLAG ';font-size:1.14cqw}
 #hearts.normal.lost #flagCount{color:#ff9289}
 
 #music[aria-pressed=true]{color:#85ffdc}
 #music[aria-pressed=false] svg,#sound[aria-pressed=false] svg{opacity:.65}
 
+#frame.introducing>:not(#entrance){display:none}
+#entrance,#bossFilm{position:absolute;inset:0;width:100%;height:100%}
+.guideBar,#guidePages{display:flex;gap:.85cqw;align-items:center}
+.guideBar{position:absolute;inset:auto 0 0;height:8.75cqw;padding:0 2.65cqw;border-top:.17cqw solid #433859}
+.guideBar button{height:4.9cqw;font:750 1.85cqw 'Segoe UI',system-ui;padding:0 1.74cqw;color:#fff4e5}
+#guideHint{font:bold 1.83cqw Consolas,monospace;color:#cec6df}
+#guidePages button{width:6.1cqw}
+#guidePages [aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+#guideMoves{position:absolute;left:45.32%;width:52.18%;top:21.8%;height:60%;display:grid;grid-template-rows:repeat(4,1fr)}
+#guideMoves button{background:transparent;border:none;border-radius:0;box-shadow:none;width:100%;height:100%;padding:0}
+#guideMoves button:hover,#guideMoves button:focus-visible{outline:.14cqw solid var(--accent);outline-offset:-.3cqw;background:#ffffff08}
+#replayHint{margin:auto;color:#cec6df;font:600 1.63cqw 'Segoe UI',system-ui}
+#demoExit{min-width:21cqw;background:var(--accent);color:#151027;border:0;box-shadow:0 .3cqw #654455}
+#demoExit:hover{filter:brightness(1.1)}
+#frame.reviewing>:not(#scene,#review){display:none}
+#review{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;font-weight:700;font-size:1.42cqw}
+#review>div{display:flex;align-items:center;background:#151428ed;gap:1.25cqw;padding:1.03cqw 1.5cqw}
+#reviewTitle{font-size:1.66cqw}
+#review strong,#reviewTime{color:var(--gold)}
+#review small{color:#7cf6ed}
+#reviewKeys{display:flex;gap:.4cqw;margin-left:auto}
+#reviewKeys b{background:#35304b;padding:.37cqw .78cqw;border-radius:.4cqw;color:#bab2c9}
+#reviewKeys .lit{background:#82f3e5;color:var(--ink)}
+#reviewPlay,#reviewTime{min-width:7cqw;text-align:center}
+#reviewHelp{font-size:1.35cqw}
+#scrub{flex:1;min-width:8cqw;cursor:pointer;accent-color:var(--gold);touch-action:none}
 #frame.cinema>:not(#scene,#skip){display:none}
 #skip{position:absolute;right:1cqw;bottom:1.8cqw;background:#231d36;color:#f7dfbb;height:3.2cqw;font-size:1.2cqw}
 

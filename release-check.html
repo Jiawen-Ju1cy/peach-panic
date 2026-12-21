@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="robots" content="noindex"><title>Release check</title>
+<h1>Feral · leaderboard release check</h1>
+<p>Test identity only. Runs a recorded route without accessing player saves.</p>
+<button id="test" disabled>Verify the split and finish upload</button>
+<pre id="log"></pre><section id="card"></section>
+<script>
+const fixture={player:'00000000000000000000',name:'ReleaseCheck',local:[],queue:[],share:true};
+let mem=JSON.stringify(fixture);
+const localStorage={getItem(){return mem},setItem(k,v){mem=v}};
+const log=document.querySelector('#log'),test=document.querySelector('#test');
+const fmt=t=>t.toFixed(2);
+window.onerror=m=>log.textContent=String(m);
+</script>
+<script src="map.js?v=feral1"></script><script src="duels.js?v=feral1"></script>
+<script src="engine.js?v=feral1"></script><script src="ranks.js?v=feral1"></script>
+<script>
+async function readBack(){
+ const root=(await (await fetch('scores.json',{cache:'no-store'})).json()).url;
+ const r=await fetch(root+'/v1.json',{cache:'no-store'});
+ if(!r.ok)throw Error('Read failed '+r.status);
+ const pairs=Object.entries(await r.json()||{}).filter(([,v])=>v.player===fixture.player);
+ log.textContent='Server rows for the test identity only: '+pairs.length+'\n'+JSON.stringify(pairs);
+ return pairs;
+}
+test.onclick=async()=>{
+ test.disabled=true;
+ try{
+   if((await readBack()).length)return;
+   const routes=await (await fetch('continuous.json?v=feral1')).json();
+   const g=new Game(undefined,false,4317);
+   for(const script of routes)for(const run of script.split(' ')){
+    const input={x:+run.includes('R')-run.includes('L'),hit:run.includes('A'),hold:run.includes('H'),jump:run.includes('J'),dash:run.includes('K')};
+    for(let i=0;i<parseInt(run);i++)g.tick(input);
+   }
+   if(!g.finished||g.deaths!==0||g.splits.length!==11)throw Error('Replay failed');
+   Ranks.finish(g);
+   Ranks.show(document.querySelector('#card'),false,()=>{});
+   log.textContent='Completed route · 11 segments. Waiting for database confirmation.';
+   const observer=new MutationObserver(()=>{
+     if(document.querySelector('[role=status]')?.textContent.includes('Syncing'))return;
+     observer.disconnect();readBack().catch(err=>log.textContent=String(err));
+   });
+   observer.observe(document.querySelector('#card'),{subtree:true,childList:true});
+ }catch(err){log.textContent=String(err);}
+};
+readBack().then(rows=>test.disabled=rows.length>0).catch(err=>log.textContent=String(err));
+</script></html>
