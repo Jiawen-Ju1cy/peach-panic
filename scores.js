@@ -58,6 +58,23 @@ async function main(){
     assert.equal(rows.filter(r=>r.stage>0).reduce((a,b)=>a+b.ticks,0),full.ticks);
     assert.equal(full.deaths,0);
   }
+  // Replay with the switch on. Tied splits keep their existing best,
+  // while each finish is saved and synced to the same difficulty.
+  for(const hard of [false,true]){
+    const g=new Game(name=>{
+      if(name==='marker')board.flag(g);
+      if(name==='win')board.finish(g);
+    },hard);
+    g.toggleInvincibility();
+    g.bullets.push({x:g.p.x,y:g.p.y-12,vx:0,vy:0,life:1});
+    for(const s of routes)play(g,s);
+    assert(g.finished&&!g.assisted&&g.invincible&&!g.deaths);
+    await events.online();
+    const clears=[...server.values()].filter(r=>r.stage===0&&r.hard===+hard);
+    assert.equal(clears.length,2);
+    assert.deepEqual(clears[0],clears[1]);
+  }
+  assert.equal(server.size,26);assert.equal(data().queue.length,0);
   console.log('11 splits, finish times, practice exclusions, both modes, offline retry and lost acknowledgement passed.');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});

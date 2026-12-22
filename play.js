@@ -94,6 +94,13 @@ function saveDistance(){
   if(world.developer&&!world.finished)savePractice();
   else if(!world.assisted){rememberFlag();furthest=Math.max(furthest,world.high);save();}
 }
+function toggleInvincibility(){
+  if(!unlocked||world.dead||world.finished||(mode&&mode!=='pause'))return;
+  if(mode==='pause')closeMenu();
+  world.toggleInvincibility();
+  message(world.invincible?'Invincibility on':'Invincibility off',1.15);
+  draw();
+}
 function toggleFlight(){
   if(!unlocked||world.dead||world.finished||(mode&&mode!=='pause'))return;
   if(mode==='pause')closeMenu();
@@ -310,7 +317,7 @@ function dialog(type){
         pin.value='';pin.focus();return;
       }
       pin.value='';unlocked=true;closeMenu();card.replaceChildren();
-      syncFlight();message('Developer mode · O to fly · Esc for practice flags',3);draw();
+      syncFlight();message('Developer mode · I for invincibility · O to fly',3);draw();
     }
     action('Unlock',submit,true);
     action('Cancel',closeMenu);
@@ -452,7 +459,7 @@ $('music').onclick=()=>toggleMusic();
 $('scene').addEventListener('pointerdown',unlockAudio);
 $('sound').onclick=()=>mute();$('full').onclick=full;$('pause').onclick=toggleMenu;
 document.addEventListener('click',ev=>ev.target.closest('button')?.blur());
-const controls=['KeyB','KeyG','KeyV','KeyL','KeyO','KeyS','ArrowDown','Tab','ArrowLeft','ArrowRight','KeyA','KeyD','Space','ArrowUp','KeyW','KeyJ','KeyK','ShiftLeft','ShiftRight','KeyR','Escape','KeyF','KeyM','KeyN','Enter','KeyP'];
+const controls=['KeyB','KeyG','KeyV','KeyL','KeyI','KeyO','KeyS','ArrowDown','Tab','ArrowLeft','ArrowRight','KeyA','KeyD','Space','ArrowUp','KeyW','KeyJ','KeyK','ShiftLeft','ShiftRight','KeyR','Escape','KeyF','KeyM','KeyN','Enter','KeyP'];
 function key(code){
   unlockAudio();
   if(won>0&&!['KeyM','KeyN','KeyF'].includes(code)){
@@ -470,6 +477,7 @@ function key(code){
     return;
   }
   if(code==='KeyL')return $('rank').click();
+  if(code==='KeyI')return toggleInvincibility();
   if(code==='KeyO')return toggleFlight();
   if(code==='Tab')return $('select').click();
   if(code==='Escape'||code==='KeyP')return toggleMenu();

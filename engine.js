@@ -119,6 +119,8 @@ function enemy(s){
 class Game {
   constructor(emit=()=>{},hardcore=false,duelSeed=null){
     this.duelSeed=duelSeed;
+    // A session switch. Checkpoint restores keep it, new runs start with it off.
+    this.invincible=false;
     this.hardcore=hardcore;
     this.emit=emit;this.map=createCityMap();this.deaths=0;
     const heights=this.map.floors.map(f=>f.home);
@@ -187,6 +189,11 @@ class Game {
     for(const s of this.map.saws)s.y=s.home;
     this.center=-Infinity;this.nearby();
     this.emit('spawn',this.p.x,this.p.y);
+  }
+  toggleInvincibility(){
+    if(this.dead||this.finished)return;
+    this.invincible=!this.invincible;
+    if(this.invincible)this.p.stun=0;
   }
   toggleFlight(){
     if(this.dead||this.finished)return;
@@ -496,8 +503,10 @@ class Game {
       if(f.type==='break'&&!f.crack)f.crack=2.15;
     }
     if(p.y>this.bottom)return this.die('fall');
-    for(const s of this.saws)if(Math.hypot(s.x-p.x,s.y-clamp(s.y,p.y-20,p.y-6))<19)return this.die('saw',s);
-    for(const [x,y,w] of this.traps)if(p.x>x-3&&p.x<x+w+3&&p.y>y-12&&p.y<y+19)return this.die('spike');
+    if(!this.invincible){
+      for(const s of this.saws)if(Math.hypot(s.x-p.x,s.y-clamp(s.y,p.y-20,p.y-6))<19)return this.die('saw',s);
+      for(const [x,y,w] of this.traps)if(p.x>x-3&&p.x<x+w+3&&p.y>y-12&&p.y<y+19)return this.die('spike');
+    }
     const next=this.map.flags[this.flag+1];
     if(next&&p.x>=next.x-12&&p.y<=next.y+9){
       this.practiceHalf=false;this.flag++;this.savedKills=this.kills;this.split();
@@ -547,7 +556,7 @@ class Game {
           b.gone=true;break;
         }
       } else if(Math.abs(b.x-p.x)<12&&b.y>p.y-26&&b.y<p.y+3){
-        if(!p.dash)return this.die(b.riposte?'counter':b.source?.summoned?'helper':b.royal?'crown':'pit',b);
+        if(!p.dash&&!this.invincible)return this.die(b.riposte?'counter':b.source?.summoned?'helper':b.royal?'crown':'pit',b);
         b.gone=true;
       }
     }

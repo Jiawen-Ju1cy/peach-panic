@@ -155,6 +155,7 @@ const Duels=(()=>{
         }
     }
   }
+  const vulnerable=g=>!g.invincible&&!g.p.dash;
   function update(g,e,dt){
     const p=g.p;
     if(e.caught){
@@ -173,7 +174,7 @@ const Duels=(()=>{
         if(!e.timer){
           e.y=e.f.y;e.squish=.26;
           g.emit('slam',e.x,e.y);
-          if(p.floor&&!p.dash&&p.x>=e.f.x-20&&p.x<e.gate.x){
+          if(p.floor&&vulnerable(g)&&p.x>=e.f.x-20&&p.x<e.gate.x){
             // Always launch inward so the edge cannot turn a stun into a forced fall.
             const dir=p.x<e.f.x+283?1:-1;
             p.stun=.66;p.vx=dir*162;p.vy=-305;p.floor=null;p.vault=null;
@@ -188,7 +189,7 @@ const Duels=(()=>{
       case 'echo':
         if(!e.timer){
           g.emit('slam',e.markX,e.y);
-          if(p.floor&&!p.dash&&Math.abs(p.x-e.markX)<68){
+          if(p.floor&&vulnerable(g)&&Math.abs(p.x-e.markX)<68){
             g.die('echo',{x:p.x,y:p.y});return true;
           }
           recoverBeat(g,e);
@@ -227,7 +228,7 @@ const Duels=(()=>{
         break;
       case 'lunge':
         e.x=e.from+(e.to-e.from)*u;
-        if(Math.abs(p.x-e.x)<35&&p.y>e.y-34&&p.y<e.y+21&&!p.dash)g.die('lunge');
+        if(vulnerable(g)&&Math.abs(p.x-e.x)<35&&p.y>e.y-34&&p.y<e.y+21)g.die('lunge');
         if(!e.timer){
           if(e.combo){e.combo=false;mark(g,e,'cross',rage?.94:1.08);}
           else{start(e,'dizzy',.65);e.cool=.14;}
@@ -241,7 +242,7 @@ const Duels=(()=>{
         break;
       case 'cut':{
         const dx=p.x-e.markX,dy=p.y-13-e.markY;
-        if(!p.dash&&Math.abs(dy)<202&&Math.abs(Math.abs(dx)-Math.abs(dy)*.72)<18){
+        if(vulnerable(g)&&Math.abs(dy)<202&&Math.abs(Math.abs(dx)-Math.abs(dy)*.72)<18){
           g.die('cross',{x:p.x,y:p.y-13});return true;
         }
         if(!e.timer){
@@ -256,7 +257,7 @@ const Duels=(()=>{
           h.hp=h.sprout=h.wind=0;
           g.emit('dismiss',h.x,h.y-10);
         }
-        if(!p.dash&&inside(p.x)){g.die('sun',{x:p.x,y:p.y-13});return true;}
+        if(vulnerable(g)&&inside(p.x)){g.die('sun',{x:p.x,y:p.y-13});return true;}
         if(!e.timer)e.cool=.19;
       }
         break;
@@ -300,7 +301,7 @@ const Duels=(()=>{
         else{w.gone=true;continue;}
       }
       if(ledge&&(p.x<w.left||p.x>=w.right))continue;
-      if(Math.abs(w.x-p.x)<15&&p.y>w.y-22&&p.y<w.y+18&&!p.dash)g.die('wave',{x:w.x,y:w.y-10});
+      if(vulnerable(g)&&Math.abs(w.x-p.x)<15&&p.y>w.y-22&&p.y<w.y+18)g.die('wave',{x:w.x,y:w.y-10});
     }
     g.waves=g.waves.filter(w=>!w.gone);
   }
