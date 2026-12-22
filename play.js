@@ -95,10 +95,12 @@ function saveDistance(){
   else if(!world.assisted){rememberFlag();furthest=Math.max(furthest,world.high);save();}
 }
 function toggleInvincibility(){
-  if(!unlocked||world.dead||world.finished||(mode&&mode!=='pause'))return;
+  if(!unlocked||world.dead||world.finished||(mode&&mode!=='pause'&&mode!=='entrance'))return;
   if(mode==='pause')closeMenu();
   world.toggleInvincibility();
-  message(world.invincible?'Invincibility on':'Invincibility off',1.15);
+  const state=world.invincible?'Invincibility on':'Invincibility off';
+  if(mode==='entrance')$('replayHint').textContent=state;
+  message(state+(world.invincible?' · Infinite jumps':''),1.5);
   draw();
 }
 function toggleFlight(){
@@ -388,7 +390,7 @@ function dialog(type){
     if(world.developer)action('Leave practice',()=>{savePractice();start();});
     action('Back',()=>dialog('pause'));
   }else if(type==='pause'){
-    add('h2','Paused');
+    add('h2',unlocked?'Paused · Invincibility '+(world.invincible?'on':'off'):'Paused');
     const arena=world.guard?.gate??world.squads.find(e=>e.hp&&e.checkpoint===world.flag&&world.p.x<e.gate.x)?.gate;
     add('p',arena?fights.roster[arena.rank].tip:map.zones[world.zone].hint);
     add('p',arena?'A gold chevron warns of a shot from behind. An air parry restores your spent dash.':
@@ -466,6 +468,7 @@ function key(code){
     if(['Escape','Enter'].includes(code))skipEnding();
     return;
   }
+  if(code==='KeyI')return toggleInvincibility();
   if(mode==='entrance')return Entrance.key(code);
   if(code==='KeyB')return Entrance.open();
   if(mode==='review')return Review.key(code);
@@ -477,7 +480,6 @@ function key(code){
     return;
   }
   if(code==='KeyL')return $('rank').click();
-  if(code==='KeyI')return toggleInvincibility();
   if(code==='KeyO')return toggleFlight();
   if(code==='Tab')return $('select').click();
   if(code==='Escape'||code==='KeyP')return toggleMenu();

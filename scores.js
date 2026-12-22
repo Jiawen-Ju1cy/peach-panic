@@ -22,10 +22,17 @@ const ctx=vm.createContext({
   }
 });
 const board=vm.runInContext(code+'\nRanks',ctx);
-function play(g,sequence){
+function play(g,sequence,reference){
   for(const r of sequence.split(' ')){
     const input={x:+r.includes('R')-r.includes('L'),hit:r.includes('A'),hold:r.includes('H'),jump:r.includes('J'),dash:r.includes('K')};
-    for(let i=0;i<parseInt(r);i++)g.tick(input);
+    for(let i=0;i<parseInt(r);i++){
+      if(!reference){g.tick(input);continue;}
+      // Reproduce the actual takeoff ticks. Early buffered presses in the
+      // normal recording would now trigger immediate midair jumps.
+      reference.jumped=false;
+      reference.tick(input);
+      g.tick({...input,jump:reference.jumped});
+    }
   }
 }
 async function main(){
@@ -67,7 +74,8 @@ async function main(){
     },hard);
     g.toggleInvincibility();
     g.bullets.push({x:g.p.x,y:g.p.y-12,vx:0,vy:0,life:1});
-    for(const s of routes)play(g,s);
+    const reference=new Game(name=>{if(name==='jump')reference.jumped=true;},hard);
+    for(const s of routes)play(g,s,reference);
     assert(g.finished&&!g.assisted&&g.invincible&&!g.deaths);
     await events.online();
     const clears=[...server.values()].filter(r=>r.stage===0&&r.hard===+hard);

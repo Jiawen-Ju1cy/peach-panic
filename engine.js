@@ -242,7 +242,8 @@ class Game {
   get guard(){return this.squads.find(e=>e.hp>0&&this.p.x>=e.f.x-20&&this.p.x<e.gate.x+1);}
   get zone(){return this.map.zones.findLastIndex(z=>this.p.x>=z.x);}
   die(why,source){
-    if(this.dead||this.finished)return;
+    // All damage sources share this last check, including boss attacks.
+    if(this.dead||this.finished||(this.invincible&&why!=='fall'))return;
     this.dead=.49;this.deaths++;
     this.cause=why;
     if(source)this.impact={x:source.x,y:source.y};
@@ -429,16 +430,23 @@ class Game {
     if(p.stun>0){
       p.stun=Math.max(0,p.stun-dt);k={};
     }
-    if(k.jump)p.buffer=.105;
+    // Keep a fresh air jump through the end of an active dash.
+    if(k.jump)p.buffer=this.invincible?Math.max(.105,p.dash+dt):.105;
     if(k.hit)p.queue=.12;
     if(p.floor&&!p.spring){p.coyote=.085;p.ready=true;}
     if(p.dash<=0&&k.x)p.face=k.x;
-    if(p.buffer>0&&p.coyote>0&&p.dash<=0) {
-      // The sword follows the takeoff surface, never the other way around.
-      const f=p.floor,behind=p.x-p.face*14;
-      p.vault={floor:f,x:f?clamp(behind,f.x+1,f.x+f.w-1):behind,y:p.y,face:p.face,age:0};
+    if(p.buffer>0&&(p.coyote>0||this.invincible)&&p.dash<=0) {
+      if(p.coyote>0){
+        // The sword follows the takeoff surface, never the other way around.
+        const f=p.floor,behind=p.x-p.face*14;
+        p.vault={floor:f,x:f?clamp(behind,f.x+1,f.x+f.w-1):behind,y:p.y,face:p.face,age:0};
+      }else{
+        // Take control back from a bounce without recharging the dash.
+        p.vault=null;p.spring=false;p.slide=p.launchX=0;
+        this.anchor=p.y;
+      }
       p.buffer=0;p.coyote=0;p.vy=-412;p.floor=null;p.cut=false;
-      this.emit('jump',p.vault.x,p.y);
+      this.emit('jump',p.vault?.x??p.x,p.y);
     }
     if(!k.hold&&!p.cut&&p.vy<0) {p.vy*=.48;p.cut=true;}
     // Pressing just before touching a roof or a peach spends the new

@@ -3,7 +3,76 @@ const assert=require('node:assert/strict');
 const {Game,stepTime}=require('./recorded');
 const moves=require('./duels');
 const shot=(g,kind={})=>({x:g.p.x,y:g.p.y-12,vx:0,vy:0,life:1,...kind});
+function checkTide(hard,half){
+  const g=new Game(undefined,hard);
+  g.restore({flag:g.map.gates[1].checkpoint,total:0,kills:0,deaths:0});
+  const e=g.squads[1];
+  g.p.x=e.f.x+90;g.center=-Infinity;g.nearby();
+  if(half)e.hp=e.max/2;
+  Object.assign(e,{skill:'tide',timer:stepTime,span:1,swell:230,current:1,x:e.f.x+200,y:e.f.y});
+  moves.update(g,e,stepTime);
+  assert.equal(g.waves.length,4);
+  const crests=g.waves;
+  for(const crest of crests){
+    const w={...crest};
+    g.waves=[w];
+    g.toggleInvincibility();
+    let crossed=false,returned=false;
+    for(let i=0;g.waves.length&&i<720;i++){
+      // Stay inside the moving crest even after it reverses.
+      g.p.x=w.x;g.p.y=w.y;
+      moves.waves(g,stepTime);
+      if(!w.gone&&!w.pause){
+        if(w.returning)returned=true;else crossed=true;
+      }
+      assert(!g.dead&&!g.deaths);
+    }
+    assert(crossed&&!g.waves.length);
+    assert.equal(returned,!!crest.echo);
+    g.toggleInvincibility();
+  }
+  assert.equal(crests.filter(w=>w.echo).length,+half);
+  g.toggleInvincibility();
+  g.die('wave',g.p);
+  assert(!g.dead&&!g.deaths&&!g.cause&&!g.impact);
+  g.toggleInvincibility();
+  const w=crests[0];
+  g.p.x=w.x;g.p.y=w.y;g.waves=[w];
+  moves.waves(g,stepTime);
+  assert.equal(g.cause,'wave');assert.equal(g.deaths,1);
+}
 for(const hard of [false,true]){
+  checkTide(hard,false);checkTide(hard,true);
+  let jumps=0;
+  const air=new Game(name=>{if(name==='jump')jumps++;},hard);
+  const jump={jump:true,hold:true};
+  air.tick(jump);
+  const speed=air.p.vy;
+  air.tick(jump);assert.equal(jumps,1);
+  for(let i=0;i<48;i++)air.tick({hold:true});
+  assert(air.p.vy>0);
+  air.toggleInvincibility();
+  for(let i=0;i<20;i++){
+    air.tick(jump);
+    assert.equal(air.p.vy,speed);
+    assert(!air.p.vault);
+    for(let j=0;j<10;j++)air.tick({hold:true});
+    assert.equal(jumps,i+2);
+    air.tick();
+  }
+  air.bounce({},{vx:722,vy:0});
+  air.tick(jump);
+  assert(!air.p.spring&&!air.p.slide&&air.p.vy===speed);
+  air.tick({dash:true});
+  air.tick(jump);
+  for(let i=0;i<20&&air.p.dash>0;i++)air.tick({hold:true});
+  assert.equal(air.p.vy,speed);
+  assert(!air.p.ready);
+  air.toggleInvincibility();
+  air.tick(jump);
+  assert.equal(jumps,23);
+  assert(air.p.vy>speed);
+
   const g=new Game(undefined,hard);
   assert(!g.invincible);
   g.toggleInvincibility();
@@ -43,4 +112,4 @@ for(const hard of [false,true]){
   assert.equal(g.cause,'pit');
   assert.equal(g.deaths,3);
 }
-console.log('Both modes passed. Each fall counts once and projectile immunity survives respawn.');
+console.log('Both modes passed. Floor, ledge and returning waves, air jumps, fall counts and respawn verified.');
